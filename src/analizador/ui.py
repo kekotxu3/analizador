@@ -1,6 +1,7 @@
 """Interfaz de texto (curses) estilo wavemon con pestañas, gráfico y grabación."""
 
 import curses
+import math
 import threading
 import time
 
@@ -45,6 +46,26 @@ def histogram(history, width):
             level = max(0, min(levels - 1, int((value + 100) * levels / 60)))
             chars.append(ASCII_LEVELS[level])
     return "".join(chars)
+
+
+def auto_range(history, default_top=GRAPH_TOP_DBM, default_bottom=GRAPH_BOTTOM_DBM):
+    """Escala automática del eje Y según los datos reales, como wavemon.
+
+    Sin escala fija, una señal muy fuerte (>-30 dBm) saturaría todas las barras
+    y el gráfico sería un bloque macizo; con señales muy débiles pasaría al
+    revés. Devuelve límites redondeados a múltiplos de 5 dBm con margen.
+    """
+    known = [value for value in history if value is not None]
+    if not known:
+        return default_top, default_bottom
+    high, low = max(known), min(known)
+    pad = max(5, (high - low) // 4)
+    top = int(math.ceil((high + pad) / 5) * 5)
+    bottom = int(math.floor((low - pad) / 5) * 5)
+    if top - bottom < 10:
+        mid = (top + bottom) // 2
+        top, bottom = mid + 5, mid - 5
+    return top, bottom
 
 
 def graph_lines(history, width, height, top=GRAPH_TOP_DBM, bottom=GRAPH_BOTTOM_DBM):
@@ -310,7 +331,8 @@ class Tui:
                      f"mín {min(known)} · máx {max(known)} · muestras {len(known)}")
         height = max(6, min(14, max_y - y - 6))
         width = max(20, max_x - 10)
-        lines = graph_lines(self.history, width, height)
+        top, bottom = auto_range(self.history)
+        lines = graph_lines(self.history, width, height, top=top, bottom=bottom)
         lines.append(stats)
         return self.panel(screen, y, "SEÑAL dBm EN EL TIEMPO", lines,
                           color=signal_color(current))

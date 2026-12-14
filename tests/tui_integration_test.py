@@ -127,7 +127,7 @@ class TestTuiIntegration(unittest.TestCase):
         graph_frame = frames["pantalla 2"]
         self.assertIn("#", graph_frame)
         self.assertIn("-30", graph_frame)
-        self.assertIn("-100", graph_frame)
+        self.assertIn("muestras", graph_frame)
         self.assertIn("REDES (1-5 de 5)", frames["pantalla 3"])
         self.assertEqual(exit_code, 0)
 

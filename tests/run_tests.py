@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from analizador import export, scanner  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
-from analizador.ui import graph_lines, histogram, quality_from_signal  # noqa: E402
+from analizador.ui import auto_range, graph_lines, histogram, quality_from_signal  # noqa: E402
 from analizador.recorder import RecordingConfig, Recorder, build_summary, format_sample_txt, sample_from_snapshot  # noqa: E402
 
 IW_SCAN_OUTPUT = """\
@@ -261,6 +261,49 @@ class TestGraph(unittest.TestCase):
         lines = graph_lines([], width=4, height=6)
         self.assertEqual(len(lines), 6)
         self.assertTrue(all("#" not in line for line in lines))
+
+
+class TestAutoRange(unittest.TestCase):
+    def test_defaults_without_data(self):
+        self.assertEqual(auto_range([]), (-30, -100))
+        self.assertEqual(auto_range([None, None]), (-30, -100))
+
+    def test_strong_signal_not_saturated(self):
+        # Señal muy fuerte: el máximo no debe ocupar todo el alto del gráfico
+        history = [-27.0 + (i % 3) for i in range(20)]
+        top, bottom = auto_range(history)
+        self.assertGreater(top, max(history))
+        self.assertGreater(top - bottom, 0)
+        lines = graph_lines(history, width=10, height=10, top=top, bottom=bottom)
+        column_heights = [
+            sum(1 for row in range(10) if lines[row][5 + col: 6 + col] == "#")
+            for col in range(10)
+        ]
+        self.assertLess(max(column_heights), 10)
+
+    def test_weak_signal_not_flat(self):
+        history = [-85.0 + (i % 5) for i in range(20)]
+        top, bottom = auto_range(history)
+        self.assertLess(bottom, min(history))
+        self.assertGreaterEqual(top, max(history))
+
+    def test_flat_signal_gets_minimum_span(self):
+        top, bottom = auto_range([-52.0] * 10)
+        self.assertGreaterEqual(top - bottom, 10)
+        self.assertGreater(top, -52.0)
+        self.assertLess(bottom, -52.0)
+
+    def test_wide_range_keeps_all_data_inside(self):
+        history = [-30.0, -50.0, -70.0, -90.0]
+        top, bottom = auto_range(history)
+        self.assertGreater(top, -30.0)
+        self.assertLess(bottom, -90.0)
+
+    def test_bounds_are_multiples_of_five(self):
+        for history in ([-27.3, -44.7], [-88.1], [-33.0, -34.0, -35.0]):
+            top, bottom = auto_range(history)
+            self.assertEqual(top % 5, 0)
+            self.assertEqual(bottom % 5, 0)
 
 
 class TestRecorder(unittest.TestCase):
