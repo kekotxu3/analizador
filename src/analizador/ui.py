@@ -4,7 +4,7 @@ import curses
 
 from .export import default_paths, save_json, save_txt
 
-ASCII_LEVELS = " .:-=+*#@"
+ASCII_LEVELS = " .:-=+*#%@"
 
 
 def signal_color(signal_dbm):
@@ -31,11 +31,12 @@ def histogram(history, width):
     if all(value is None for value in recent):
         return "(sin datos)"
     chars = []
+    levels = len(ASCII_LEVELS)
     for value in recent:
         if value is None:
             chars.append(" ")
         else:
-            level = max(0, min(9, int((value + 100) * 10 / 60)))
+            level = max(0, min(levels - 1, int((value + 100) * levels / 60)))
             chars.append(ASCII_LEVELS[level])
     return "".join(chars)
 

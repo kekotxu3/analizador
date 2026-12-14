@@ -19,6 +19,7 @@ demo:
 
 test:
 	$(PY) tests/run_tests.py
+	$(PY) tests/tui_integration_test.py
 
 clean:
 	rm -rf build dist *.egg-info src/*.egg-info src/analizador/__pycache__ tests/__pycache__

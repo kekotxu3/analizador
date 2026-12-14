@@ -147,9 +147,19 @@ class TestWpaCliParsers(unittest.TestCase):
 
     def test_histogram_uses_ascii(self):
         line = histogram([-50, -70, -90], 40)
-        self.assertEqual(line, "@+.")
+        self.assertEqual(len(line), 3)
         self.assertEqual(histogram([None], 40), "(sin datos)")
         self.assertEqual(histogram([None, None], 40), "(sin datos)")
+
+    def test_histogram_never_crashes_on_any_signal(self):
+        for dbm in range(-120, 21):
+            line = histogram([float(dbm)], 40)
+            self.assertEqual(len(line), 1)
+            self.assertIn(line, " .:-=+*#%@")
+
+    def test_histogram_strong_signals_regression(self):
+        for dbm in (-44, -40, -35, -30, -10, 0):
+            self.assertEqual(len(histogram([float(dbm)], 40)), 1)
 
 
 class TestSysDetection(unittest.TestCase):

@@ -9,7 +9,7 @@ esquema estable y autocontenido: una IA puede leerlo sin contexto adicional.
 {
   "meta": {
     "tool": "analizador",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "mode": "live",
     "timestamp_utc": "...",
     "timestamp_local": "...",
