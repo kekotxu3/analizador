@@ -116,6 +116,60 @@ class TestIwlistScanParser(unittest.TestCase):
         self.assertEqual(abierta.security, "abierta")
 
 
+WPA_STATUS_OUTPUT = """\
+bssid=a4:2b:b0:11:22:33
+freq=5180
+ssid=MiRed_5G
+ip_address=192.168.1.42
+wpa_state=COMPLETED
+key_mgmt=WPA2-PSK
+"""
+
+SIGNAL_POLL_OUTPUT = """\
+RSSI=-52
+LINKSPEED=866
+NOISE=-95
+FREQUENCY=5180
+"""
+
+
+class TestWpaCliParsers(unittest.TestCase):
+    def test_status(self):
+        fields = scanner.parse_wpa_status(WPA_STATUS_OUTPUT)
+        self.assertEqual(fields["ssid"], "MiRed_5G")
+        self.assertEqual(fields["wpa_state"], "COMPLETED")
+        self.assertEqual(fields["ip_address"], "192.168.1.42")
+
+    def test_signal_poll(self):
+        fields = scanner.parse_signal_poll(SIGNAL_POLL_OUTPUT)
+        self.assertEqual(fields["RSSI"], "-52")
+        self.assertEqual(fields["LINKSPEED"], "866")
+
+    def test_histogram_uses_ascii(self):
+        line = histogram([-50, -70, -90], 40)
+        self.assertEqual(line, "@+.")
+        self.assertEqual(histogram([None], 40), "(sin datos)")
+        self.assertEqual(histogram([None, None], 40), "(sin datos)")
+
+
+class TestSysDetection(unittest.TestCase):
+    def test_detect_via_sysfs(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "wlan0", "wireless"))
+            os.makedirs(os.path.join(tmp, "eth0"))
+            os.makedirs(os.path.join(tmp, "wlan1", "phy80211"))
+            self.assertEqual(scanner.detect_interfaces(sys_base=tmp), ["wlan0", "wlan1"])
+
+    def test_empty_sysfs(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            result = scanner.detect_interfaces(sys_base=tmp)
+            self.assertIsInstance(result, list)
+
+
 class TestDemoSnapshot(unittest.TestCase):
     def test_snapshot_valid(self):
         snap = demo_snapshot()
@@ -151,7 +205,6 @@ class TestExporters(unittest.TestCase):
 class TestUiHelpers(unittest.TestCase):
     def test_histogram(self):
         self.assertEqual(histogram([], 40), "(sin datos)")
-        self.assertEqual(histogram([None, None], 40), "(sin datos)")
         line = histogram([-50, -70, -90], 40)
         self.assertEqual(len(line), 3)
 

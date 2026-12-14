@@ -35,8 +35,18 @@ def run(cmd):
         return None
 
 
-def detect_interfaces():
+def detect_interfaces(sys_base="/sys/class/net"):
     interfaces = []
+    if os.path.isdir(sys_base):
+        for name in sorted(os.listdir(sys_base)):
+            dev = os.path.join(sys_base, name)
+            if os.path.isdir(os.path.join(dev, "wireless")) or os.path.isdir(
+                os.path.join(dev, "phy80211")
+            ):
+                interfaces.append(name)
+        if interfaces:
+            return interfaces
+
     out = run(["iw", "dev"])
     if out:
         for match in re.finditer(r"^\s*Interface\s+(\S+)", out, re.MULTILINE):
@@ -155,8 +165,60 @@ def get_link_iwconfig(interface):
     return link
 
 
+def parse_wpa_status(out):
+    fields = {}
+    for line in out.splitlines():
+        if "=" in line:
+            key, _, value = line.strip().partition("=")
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+def parse_signal_poll(out):
+    fields = {}
+    for line in out.splitlines():
+        if "=" in line:
+            key, _, value = line.strip().partition("=")
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+def get_link_wpa_cli(interface):
+    out = run(["wpa_cli", "-i", interface, "status"])
+    if out is None or "Failed to connect" in out:
+        return None
+    fields = parse_wpa_status(out)
+    if not fields:
+        return None
+    link = LinkInfo(raw=out)
+    if fields.get("wpa_state") == "COMPLETED":
+        link.connected = True
+    link.ssid = fields.get("ssid") or None
+    link.bssid = fields.get("bssid") or None
+    link.ip_address = fields.get("ip_address") or None
+    if fields.get("freq"):
+        link.frequency = f"{int(fields['freq']) / 1000:.2g} GHz"
+
+    poll = run(["wpa_cli", "-i", interface, "signal_poll"])
+    if poll:
+        link.raw += "\n" + poll
+        polled = parse_signal_poll(poll)
+        if polled.get("RSSI"):
+            link.signal_dbm = float(polled["RSSI"])
+        if polled.get("LINKSPEED"):
+            link.bitrate_mbit_s = float(polled["LINKSPEED"])
+        if polled.get("FREQUENCY"):
+            link.frequency = f"{int(int(polled['FREQUENCY']) / 1000):g} GHz"
+    return link
+
+
 def get_link(interface):
     link = get_link_iw(interface)
+    if link is not None and link.connected:
+        return link
+    wpa = get_link_wpa_cli(interface)
+    if wpa is not None and wpa.connected:
+        return wpa
     if link is not None:
         return link
     return get_link_iwconfig(interface)

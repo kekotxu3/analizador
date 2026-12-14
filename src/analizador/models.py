@@ -34,6 +34,7 @@ class LinkInfo:
     frequency: Optional[str] = None
     tx_power_dbm: Optional[float] = None
     link_quality: Optional[str] = None
+    ip_address: Optional[str] = None
     raw: str = ""
 
     def to_dict(self) -> dict:
@@ -46,6 +47,7 @@ class LinkInfo:
             "frequency": self.frequency,
             "tx_power_dbm": self.tx_power_dbm,
             "link_quality": self.link_quality,
+            "ip_address": self.ip_address,
             "raw": self.raw,
         }
 

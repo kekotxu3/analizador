@@ -26,6 +26,7 @@ BSSID       : a4:2b:b0:11:22:33
 Señal       : -52.0 dBm
 Calidad     : 58/70
 Bitrate TX  : 866.7 MBit/s
+IP          : 192.168.1.42
 Frecuencia  : 5.18 GHz
 Potencia TX : 22.0 dBm
 

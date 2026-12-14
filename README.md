@@ -1,72 +1,90 @@
 # analizador
 
-Monitor de red inalámbrica para la terminal, inspirado en **wavemon**, con dos
-formas cómodas de guardar los datos:
+Monitor de red inalámbrica para la terminal, inspirado en **wavemon**, pensado
+para **Raspberry Pi OS Lite** (funciona en cualquier Linux por SSH):
 
-- **Modo visual**: interfaz de texto (TUI) con paneles de conexión, señal
-  histórica y redes del entorno, como wavemon.
-- **Modo humano**: informe `.txt` legible de un vistazo.
-- **Modo IA**: instantánea `.json` con **todos** los datos importantes
-  (metadatos, interfaz, enlace, estadísticas de `/proc/net/wireless`, redes
-  detectadas y salidas crudas de los comandos), pensada para dársela a una IA.
+- **Todo desde la interfaz**: escribe `sudo analizador` y gestiona todo con
+  teclas: refrescar, guardar, cambiar de interfaz, ayuda integrada (`h`).
+- **Guardar cómodamente**: tecla `s` y se generan dos ficheros: un informe
+  `.txt` legible para ti y una instantánea `.json` con **todos** los datos
+  importantes para dársela a una IA.
 
 Escrito en Python 3 puro (solo librería estándar, incluida `curses`).
 
 ## Instalación
 
-En el repositorio clonado:
+### Forma fácil (un comando, sin clonar nada)
+
+Ejecuta el instalador publicado en el propio repositorio, que instala el
+paquete sin que tengas que clonar nada:
 
 ```bash
-git clone https://github.com/kekotxu3/analizador
-cd analizador
-sudo ./install.sh          # instalar para todos los usuarios
-./install.sh --user        # o solo para tu usuario (sin root)
+wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
 ```
 
-Con `make` también vale:
+Cuando el paquete esté publicado en PyPI, bastará con:
 
 ```bash
-sudo make install
+sudo pip3 install analizador
 ```
 
-Requisitos del sistema (la mayoría de distribuciones ya los traen):
-`python3` y, para más datos, `iw` / `wireless-tools` (`apt install iw wireless-tools`).
+### En Raspberry Pi OS Lite
+
+```bash
+sudo apt update
+sudo apt install -y python3-pip iw wireless-tools
+wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
+sudo analizador
+```
+
+(`sudo` es necesario para escanear las redes del entorno; sin él se ve la
+conexión actual igualmente.)
 
 ## Uso
 
 ```bash
-analizador                     # interfaz visual estilo wavemon
-analizador -i wlan1            # analizar una interfaz concreta
-analizador --txt               # informe legible por pantalla
-analizador --json              # instantánea JSON completa por pantalla
-analizador --save captura      # guarda captura.txt (humano) + captura.json (IA)
-analizador --save-json datos.json --save-txt informe.txt
-analizador --list-interfaces   # listar interfaces inalámbricas
-analizador --demo              # datos de demostración (sin hardware real)
+analizador        # interfaz visual estilo wavemon (esto es todo lo que necesitas)
 ```
 
-También funciona sin instalar: `python3 -m analizador`.
-
-### Atajos en el modo visual
+### Todo se hace desde la interfaz
 
 | Tecla | Acción |
 |-------|--------|
+| `h` | Ayuda con todas las teclas |
 | `r` | Refrescar datos |
-| `s` | Guardar TXT + JSON con marca de tiempo |
-| `i` | Cambiar de interfaz |
-| `+` / `-` | Más/menos velocidad de refresco |
+| `s` | Guardar informe TXT (humano) + JSON (IA) con fecha y hora |
+| `i` | Cambiar de interfaz inalámbrica |
+| cursores / `j` `k` | Desplazarse por la lista de redes |
+| `+` / `-` | Más o menos velocidad de refresco |
 | `q` | Salir |
+
+Si prefieres no usar la interfaz, también existen `--txt`, `--json`,
+`--save prefijo`, `--save-txt f.txt`, `--save-json f.json`,
+`--list-interfaces` y `--demo` (datos de prueba sin hardware).
 
 ## Exportación de datos
 
 | Destino | Formato | Contenido |
 |---------|---------|-----------|
-| Usuario | `.txt` | Informe legible: conexión, señal, calidad y tabla de redes |
-| IA | `.json` | Todo: metadatos (fecha, host, kernel), interfaz, enlace, estadísticas de ruido/errores, redes detectadas con seguridad y detalles RSN/WPA, y las salidas crudas de `iw`/`iwconfig` |
+| Usuario | `.txt` | Informe legible: conexión, IP, señal, calidad y tabla de redes |
+| IA | `.json` | Todo: metadatos (fecha, host, kernel), interfaz, enlace, IP, estadísticas de ruido/errores de `/proc/net/wireless`, redes detectadas con seguridad RSN/WPA y salidas crudas de `iw`/`wpa_cli`/`iwconfig` |
 
-Consulta [docs/FORMATO_DATOS.md](docs/FORMATO_DATOS.md) para el detalle del
-JSON y ejemplos de uso con una IA. Un ejemplo real está en
-[examples/](examples/).
+El formato del JSON está documentado en
+[docs/FORMATO_DATOS.md](docs/FORMATO_DATOS.md) y hay un ejemplo en
+[examples/](examples/). Los datos se recogen con `iw`, `wpa_cli` (nativo de
+Raspberry Pi OS) o `iwconfig`, según lo que haya instalado.
+
+## Publicar una versión nueva en PyPI
+
+El paquete se publica automáticamente al crear una etiqueta:
+
+```bash
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+Requisito único: activar "Trusted Publisher" en pypi.org para el proyecto
+`analizador` apuntando al repositorio `kekotxu3/analizador` y el workflow
+`.github/workflows/publish.yml` (o añadir el secret `PYPI_API_TOKEN`).
 
 ## Estructura del proyecto
 
@@ -76,16 +94,11 @@ analizador/
 ├── docs/               # uso y formato de datos
 ├── examples/           # capturas de ejemplo
 ├── tests/              # pruebas automáticas
-├── install.sh          # instalación sencilla
+├── install.sh          # instalación en un comando, sin clonar
+├── .github/workflows/  # publicación automática en PyPI
 ├── Makefile            # make install / make test / make demo
-└── pyproject.toml      # empaquetado (pip install .)
+└── pyproject.toml      # empaquetado (pip install analizador)
 ```
-
-## Permisos
-
-Ver la conexión actual funciona sin privilegios. **Escanear redes del
-entorno** (`iw scan`) necesita root en la mayoría de sistemas:
-`sudo analizador` o `sudo setcap cap_net_admin+ep $(which python3)`.
 
 ## Licencia
 

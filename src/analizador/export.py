@@ -58,6 +58,7 @@ def format_txt(snapshot: WirelessSnapshot) -> str:
         lines.append(f"Señal       : {_fmt(link.signal_dbm, ' dBm')}")
         lines.append(f"Calidad     : {_fmt(link.link_quality)}")
         lines.append(f"Bitrate TX  : {_fmt(link.bitrate_mbit_s, ' MBit/s')}")
+        lines.append(f"IP          : {_fmt(link.ip_address)}")
         lines.append(f"Frecuencia  : {_fmt(link.frequency)}")
         lines.append(f"Potencia TX : {_fmt(link.tx_power_dbm, ' dBm')}")
     else:

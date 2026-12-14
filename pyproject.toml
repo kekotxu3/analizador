@@ -3,13 +3,20 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "analizador-wifi"
+name = "analizador"
 version = "0.1.0"
 description = "Monitor inalámbrico estilo wavemon con exportación de datos para humanos (TXT) y para IA (JSON)"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "MIT" }
-keywords = ["wifi", "wavemon", "monitor", "redes", "cli"]
+keywords = ["wifi", "wavemon", "monitor", "redes", "cli", "raspberry-pi"]
+classifiers = [
+    "Environment :: Console :: Curses",
+    "Intended Audience :: Users",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Networking :: Monitoring",
+]
 
 [project.scripts]
 analizador = "analizador.cli:main"

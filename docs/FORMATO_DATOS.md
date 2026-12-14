@@ -38,6 +38,7 @@ esquema estable y autocontenido: una IA puede leerlo sin contexto adicional.
     "frequency": "5.18 GHz",
     "tx_power_dbm": 22.0,
     "link_quality": "58/70",
+    "ip_address": "192.168.1.42",
     "raw": "..."
   },
   "proc_wireless": {
@@ -78,6 +79,7 @@ esquema estable y autocontenido: una IA puede leerlo sin contexto adicional.
 | `interface` | `raw` | Salida cruda de `iw dev <if> info` |
 | `link` | `signal_dbm` | Señal del enlace actual (rango típico -30 fuerte .. -90 inútil) |
 | `link` | `bitrate_mbit_s` | Velocidad de transmisión negociada |
+| `link` | `ip_address` | IP asignada (via `wpa_cli` en Raspberry Pi OS) |
 | `link` | `raw` | Salida cruda de `iw dev <if> link` |
 | `proc_wireless` | `noise_level_dbm` | `-256` suele significar "no informado" |
 | `proc_wireless` | `discarded_*` | Paquetes descartados por la tarjeta (reintentos, cifrado...) |

@@ -34,6 +34,7 @@
     "frequency": "5.18 GHz",
     "tx_power_dbm": 22.0,
     "link_quality": "58/70",
+    "ip_address": "192.168.1.42",
     "raw": "Connected to a4:2b:b0:11:22:33 (on wlan0)\n\tSSID: MiRed_5G\n\tfreq: 5180\n\tsignal: -52 dBm\n\ttx bitrate: 866.7 MBit/s VHT-MCS 8 80MHz\n"
   },
   "proc_wireless": {
