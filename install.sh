@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Instalador del analizador, sin clonar nada:
-#   curl -fsSL https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
+#   wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
 #   (o ./install.sh dentro del repositorio)
+# Instala automáticamente lo que falte: python3-pip, iw, wireless-tools.
 set -euo pipefail
 
 MODE="system"
@@ -9,21 +10,56 @@ if [[ "${1:-}" == "--user" ]]; then
     MODE="user"
 fi
 
+APT_UPDATED=0
+apt_install() {
+    if command -v apt-get >/dev/null 2>&1; then
+        if [[ "$APT_UPDATED" == "0" ]]; then
+            echo "Actualizando índice de paquetes (apt-get update)..."
+            apt-get update -y >/dev/null 2>&1 || true
+            APT_UPDATED=1
+        fi
+        echo "Instalando paquetes del sistema: $*"
+        apt-get install -y "$@"
+    fi
+}
+
 if ! command -v python3 >/dev/null 2>&1; then
-    echo "ERROR: falta python3. En Raspberry Pi OS: sudo apt install -y python3-pip" >&2
-    exit 1
-fi
-if ! python3 -m pip --version >/dev/null 2>&1; then
-    echo "ERROR: falta pip. En Raspberry Pi OS: sudo apt install -y python3-pip" >&2
-    exit 1
+    apt_install python3 || true
+    if ! command -v python3 >/dev/null 2>&1; then
+        echo "ERROR: falta python3 y no se pudo instalar automáticamente." >&2
+        echo "       Instálalo con: sudo apt install -y python3" >&2
+        exit 1
+    fi
 fi
 
+if ! python3 -m pip --version >/dev/null 2>&1; then
+    if [[ $EUID -eq 0 ]]; then
+        apt_install python3-pip || true
+    else
+        echo "Falta pip; se necesita sudo para instalarlo (python3-pip)." >&2
+        apt_install python3-pip || true
+    fi
+    if ! python3 -m pip --version >/dev/null 2>&1; then
+        echo "ERROR: falta pip y no se pudo instalar automáticamente." >&2
+        echo "       Instálalo con: sudo apt install -y python3-pip" >&2
+        exit 1
+    fi
+fi
+
+MISSING_TOOLS=()
 for tool in iw iwconfig; do
     if ! command -v "$tool" >/dev/null 2>&1; then
-        echo "AVISO: falta '$tool'; se capturan menos datos." >&2
-        echo "       En Raspberry Pi OS: sudo apt install -y iw wireless-tools" >&2
+        MISSING_TOOLS+=("$tool")
     fi
 done
+if [[ ${#MISSING_TOOLS[@]} -gt 0 ]]; then
+    if [[ $EUID -eq 0 ]] && command -v apt-get >/dev/null 2>&1; then
+        apt_install iw wireless-tools || true
+    else
+        echo "AVISO: faltan ${MISSING_TOOLS[*]}; se capturarán menos datos." >&2
+        echo "       Instálalos con: sudo apt install -y iw wireless-tools" >&2
+    fi
+fi
 
 PIP_ARGS=()
 if [[ "$MODE" == "user" ]]; then
