@@ -1,0 +1,49 @@
+==============================================================
+ANALIZADOR - Informe de red inalámbrica
+==============================================================
+Fecha local : 2025-01-01T13:00:00+01:00
+Fecha UTC   : 2025-01-01T12:00:00+00:00
+Host        : demo-host
+Kernel      : 6.1.0-demo (x86_64)
+Modo        : demo
+
+--------------------------------------------------------------
+INTERFAZ
+--------------------------------------------------------------
+Disponibles : wlan0, wlan1
+Seleccionada: wlan0
+Tipo        : managed
+Canal       : 6
+Frecuencia  : 2437 MHz
+Potencia TX : 20.0 dBm
+
+--------------------------------------------------------------
+CONEXIÓN ACTUAL
+--------------------------------------------------------------
+Estado      : conectado
+SSID        : MiRed_5G
+BSSID       : a4:2b:b0:11:22:33
+Señal       : -52.0 dBm
+Calidad     : 58/70
+Bitrate TX  : 866.7 MBit/s
+Frecuencia  : 5.18 GHz
+Potencia TX : 22.0 dBm
+
+--------------------------------------------------------------
+ESTADÍSTICAS /proc/net/wireless
+--------------------------------------------------------------
+Calidad     : 58
+Nivel señal : -52 dBm
+Ruido       : -256 dBm
+Perdidos    : nwid=0 crypt=0 frag=0 retry=12 misc=3 beacon=0
+
+--------------------------------------------------------------
+REDES DETECTADAS (5)
+--------------------------------------------------------------
+  Señal  Canal  Banda    Seguridad   SSID                  BSSID
+----------------------------------------------------------------
+  -44.0      6  2.4 GHz  WPA2/WPA3   MiRed                 a4:2b:b0:11:22:32
+  -52.0     36  5 GHz    WPA2        MiRed_5G              a4:2b:b0:11:22:33
+  -71.0      1  2.4 GHz  WPA2        Vodafone-2A4B         f8:1a:67:aa:bb:cc
+  -77.0    100  5 GHz    WPA3        CAFETERIA_WIFI        66:77:88:99:aa:bb
+  -83.0     11  2.4 GHz  abierta     (oculta)              00:11:22:33:44:55
