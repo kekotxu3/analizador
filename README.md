@@ -74,6 +74,33 @@ El formato del JSON está documentado en
 [examples/](examples/). Los datos se recogen con `iw`, `wpa_cli` (nativo de
 Raspberry Pi OS) o `iwconfig`, según lo que haya instalado.
 
+## Problemas frecuentes
+
+### `error: externally-managed-environment` al usar pip
+
+Las versiones recientes de Raspberry Pi OS (y Debian 12+) bloquean
+`pip3 install` global para proteger el sistema (PEP 668). Opciones, de mejor
+a más directa:
+
+```bash
+# 1. Con el instalador (gestiona esto automáticamente):
+wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
+
+# 2. Con pipx, que crea un entorno virtual por ti:
+sudo apt install -y pipx
+pipx install analizador
+
+# 3. Directo con la opción que recomienda el propio error:
+sudo pip3 install --break-system-packages analizador
+```
+
+Nota: el instalador es el único que hace todo solo (instala `python3-pip`,
+`iw` y `wireless-tools` si faltan).
+
+### No se detectan redes del entorno
+
+El escaneo (`iw scan`) necesita root: ejecuta `sudo analizador`.
+
 ## Publicar una versión nueva en PyPI
 
 El paquete se publica automáticamente al crear una etiqueta:
