@@ -1,5 +1,7 @@
 # Guía de uso
 
+**[🇬🇧 English version](USAGE.md)**
+
 ## Lo básico
 
 ```bash

@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from analizador import export, scanner  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
-from analizador.ui import auto_range, graph_lines, histogram, quality_from_signal  # noqa: E402
+from analizador.ui import Tui, auto_range, graph_lines, histogram, quality_from_signal  # noqa: E402
 from analizador.recorder import RecordingConfig, Recorder, build_summary, format_sample_txt, sample_from_snapshot  # noqa: E402
 
 IW_SCAN_OUTPUT = """\
@@ -224,6 +224,15 @@ class TestUiHelpers(unittest.TestCase):
         self.assertEqual(quality_from_signal(-40), 100)
         self.assertEqual(quality_from_signal(-70), 50)
         self.assertIsNone(quality_from_signal(None))
+
+    def test_demo_refresh_data_no_crash(self):
+        # En modo demo, refresh_data() se ejecuta cada intervalo sin hilo de
+        # escaneo: no debe fallar por atributos sin inicializar (bug real).
+        tui = Tui(demo_snapshot(), interval=1.0)
+        self.assertFalse(tui.live)
+        tui.refresh_data()
+        self.assertTrue(tui.history)
+        self.assertIsInstance(tui.aps, list)
 
     def test_signal_color_needs_screen(self):
         import curses

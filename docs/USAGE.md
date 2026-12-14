@@ -1,0 +1,92 @@
+# Usage guide
+
+**[🇪🇸 Guía en español](USO.md)**
+
+## The basics
+
+```bash
+sudo analizador
+```
+
+That's it: the visual mode opens (wavemon-style TUI) and **everything is done
+with keys from the interface**. Press `h` inside the program to see the help.
+
+## Screens (tabs)
+
+The app is organized in 4 tabs so you don't have to look at everything all the
+time. Switch with `1`-`4` or `Tab`:
+
+| # | Tab | Content |
+|---|-----|---------|
+| 1 | CONNECTION | Link status: SSID, BSSID, signal, quality, bitrate, IP and `/proc/net/wireless` stats |
+| 2 | SIGNAL | Bar chart of the dBm level over time (wavemon-style) with mean, min and max, auto-scaled axis |
+| 3 | NETWORKS | Every nearby network with signal, channel, band and security (arrow keys to scroll) |
+| 4 | EXPORT | Periodic recording: what to export, how often, for how long, and status |
+
+Connection and signal refresh every 1 s by default (adjust with `+` / `-`);
+network scanning runs in the background every 10 s so the UI never freezes.
+
+## Keys
+
+| Key | Action |
+|-----|--------|
+| `1-4` / `Tab` | Switch tab |
+| `h` | Help |
+| `r` | Refresh data |
+| `s` | Save human TXT + AI JSON report with timestamp |
+| `i` | Switch wireless interface |
+| arrows / `j` `k` | Scroll the network list (NETWORKS tab) |
+| `+` / `-` | Faster / slower screen refresh |
+| `d` / `c` / `u` | In EXPORT: destination, cadence and duration |
+| `b` | In EXPORT: start / stop recording |
+| `q` | Quit |
+
+The screen is designed to fit 80×24 (default SSH terminal on Raspberry Pi OS
+Lite) and uses plain characters.
+
+## Saving data comfortably
+
+- **From the UI**: press `s`; two timestamped files are created, e.g.
+  `analizador_20250101_130000.txt` and `.json` in the current directory.
+- **Headless**: `analizador --save report` creates `report.txt` and
+  `report.json`; or `--save-txt` / `--save-json` separately.
+
+## Command line options (optional)
+
+| Command | Description |
+|---------|-------------|
+| `analizador -i wlan0` | Pick the interface to analyze |
+| `analizador --txt` | Print the human-readable report |
+| `analizador --json` | Print the full JSON snapshot |
+| `analizador --list-interfaces` | List wireless interfaces |
+| `analizador --demo` | Fake data to try it without hardware |
+| `analizador --interval 1` | Seconds between refreshes (default 1 s) |
+| `analizador --record 300` | Record samples for 300 s headless (`0` = until Ctrl+C) |
+| `analizador --every 5` | Sample cadence while recording (default 5 s) |
+| `analizador --dest both` | Recording destination: `humano`, `ia` or `ambos` |
+| `analizador --prefix night` | Prefix for recording files |
+
+## Data sources
+
+Uses the first available:
+
+1. `iw` (link, scan, interface info)
+2. `wpa_cli status` + `wpa_cli signal_poll` (native on Raspberry Pi OS: SSID,
+   BSSID, IP, RSSI, rate)
+3. `iwconfig` (fallback)
+4. `/proc/net/wireless` (signal, noise and kernel error counters)
+
+## Examples
+
+```bash
+# Watch the network and save a capture whenever you press 's'
+sudo analizador
+
+# One-shot capture to paste into an AI chat
+sudo analizador --save capture
+
+# Record 10 minutes, one sample every 5 s, in both formats
+sudo analizador --record 600 --every 5
+
+# Or from the UI: tab 4 (EXPORT), configure with d/c/u and press b
+```

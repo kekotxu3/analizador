@@ -5,18 +5,34 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "analizador"
 version = "0.2.0"
-description = "Monitor inalámbrico estilo wavemon con exportación de datos para humanos (TXT) y para IA (JSON)"
+description = "Terminal Wi-Fi monitor like wavemon: TUI with dBm chart, periodic recording and export for humans (TXT) and AI (JSON) / Monitor Wi-Fi estilo wavemon para la terminal"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "MIT" }
-keywords = ["wifi", "wavemon", "monitor", "redes", "cli", "raspberry-pi"]
+keywords = [
+    "wifi", "wavemon", "monitor", "redes", "cli", "raspberry-pi", "raspberry",
+    "terminal", "tui", "curses", "wireless", "signal-strength", "iw",
+    "network-monitor", "wifi-scanner", "ssh", "linux", "wifi-analyzer",
+]
 classifiers = [
+    "Development Status :: 4 - Beta",
     "Environment :: Console :: Curses",
-    "Intended Audience :: Users",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: System Administrators",
+    "Natural Language :: English",
+    "Natural Language :: Spanish",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: System :: Networking :: Monitoring",
+    "Topic :: Utilities",
 ]
+
+[project.urls]
+Homepage = "https://github.com/kekotxu3/analizador"
+Repository = "https://github.com/kekotxu3/analizador"
+Issues = "https://github.com/kekotxu3/analizador/issues"
+Documentation = "https://github.com/kekotxu3/analizador/tree/main/docs"
 
 [project.scripts]
 analizador = "analizador.cli:main"

@@ -1,5 +1,7 @@
 # Formato de datos para IA (`--json` / `--save-json`)
 
+**[🇬🇧 English version](DATA_FORMAT.md)**
+
 El JSON incluye **todos** los datos importantes de una instantánea, en un
 esquema estable y autocontenido: una IA puede leerlo sin contexto adicional.
 

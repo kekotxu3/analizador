@@ -117,6 +117,8 @@ class Tui:
         self.scroll = 0
         self.live = snapshot.meta.get("mode") != "demo"
         self.recorder = Recorder(RecordingConfig())
+        self.aps = list(snapshot.access_points)
+        self.last_scan = None
         self._lock = threading.Lock()
         self._scan_stop = threading.Event()
         self._scan_thread = None

@@ -1,42 +1,44 @@
 # analizador
 
-Monitor de red inalámbrica para la terminal, inspirado en **wavemon**, pensado
-para **Raspberry Pi OS Lite** (funciona en cualquier Linux por SSH):
+**Wi-Fi monitor for the terminal, inspired by [wavemon](https://github.com/uoaerg/wavemon) — built for Raspberry Pi OS Lite over SSH.**
 
-- **Todo desde la interfaz**: escribe `sudo analizador` y gestiona todo con
-  teclas: refrescar, guardar, cambiar de interfaz, ayuda integrada (`h`).
-- **Pestañas** (`1-4` o `Tab`): conexión, gráfico de señal en el tiempo (estilo
-  wavemon), redes del entorno y exportación periódica. Solo ves lo que te
-  interesa en cada momento.
-- **Refresco rápido**: la conexión y la señal se actualizan cada segundo por
-  defecto; el escaneo de redes va en segundo plano para no frenar la interfaz.
-- **Guardar cómodamente**: tecla `s` y se generan dos ficheros: un informe
-  `.txt` legible para ti y una instantánea `.json` con **todos** los datos
-  importantes para dársela a una IA.
-- **Grabación por periodos**: en la pestaña `EXPORTAR` eliges qué exportar
-  (humanos / IA / ambos), cada cuánto y durante cuánto tiempo; también
-  disponible sin interfaz con `--record`.
+**[🇪🇸 Versión en español](README.es.md)**
 
-Escrito en Python 3 puro (solo librería estándar, incluida `curses`).
+![Captura de la interfaz](docs/captura_tui.svg)
 
-## Instalación
+[![PyPI](https://img.shields.io/pypi/v/analizador)](https://pypi.org/project/analizador/)
+[![Python](https://img.shields.io/pypi/pyversions/analizador)](https://pypi.org/project/analizador/)
+[![CI](https://github.com/kekotxu3/analizador/actions/workflows/test.yml/badge.svg)](https://github.com/kekotxu3/analizador/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Raspberry%20Pi%20%7C%20Linux-lightgrey)](#installation)
 
-### Forma fácil (un comando, sin clonar nada)
+- **Everything from the interface**: run `sudo analizador` and work with keys — no commands to memorize.
+- **Tabs** (`1-4` / `Tab`): connection, live **dBm chart** (wavemon-style bars), nearby networks and periodic export. You only see what you need.
+- **Fast refresh**: link and signal update every second; network scanning runs in the background so the UI never freezes.
+- **Save data comfortably**: press `s` and get two files — a human-readable `.txt` report and a `.json` snapshot with **every** important value, ready to paste into an AI.
+- **Periodic recording**: choose what to export (human / AI / both), how often and for how long; get JSONL time series plus a summary with averages.
+- Pure Python 3 standard library (including `curses`). Zero dependencies.
 
-Ejecuta el instalador publicado en el propio repositorio, que instala el
-paquete sin que tengas que clonar nada:
+## Installation
+
+### One command (nothing to clone)
 
 ```bash
 wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
 ```
 
-Cuando el paquete esté publicado en PyPI, bastará con:
+The installer sets up `python3-pip`, `iw` and `wireless-tools` automatically if missing, then installs the package.
+
+### From PyPI
 
 ```bash
 sudo pip3 install analizador
 ```
 
-### En Raspberry Pi OS Lite
+> On recent Raspberry Pi OS / Debian 12+, pip is blocked system-wide (PEP 668).
+> Use the installer above, `pipx`, or add `--break-system-packages`.
+
+### On Raspberry Pi OS Lite
 
 ```bash
 sudo apt update
@@ -45,121 +47,96 @@ wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh 
 sudo analizador
 ```
 
-(`sudo` es necesario para escanear las redes del entorno; sin él se ve la
-conexión actual igualmente.)
+(`sudo` is required to scan nearby networks; your current connection is visible without it.)
 
-## Uso
+## Usage
 
 ```bash
-analizador        # interfaz visual estilo wavemon (esto es todo lo que necesitas)
+analizador        # full TUI — this is all you need
 ```
 
-### Todo se hace desde la interfaz
+### Keys
 
-| Tecla | Acción |
-|-------|--------|
-| `1-4` / `Tab` | Cambiar de pestaña: CONEXIÓN · SEÑAL · REDES · EXPORTAR |
-| `h` | Ayuda con todas las teclas |
-| `r` | Refrescar datos |
-| `s` | Guardar informe TXT (humano) + JSON (IA) con fecha y hora |
-| `i` | Cambiar de interfaz inalámbrica |
-| cursores / `j` `k` | Desplazarse por la lista de redes (pestaña REDES) |
-| `+` / `-` | Más o menos velocidad de refresco |
-| `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración de la grabación |
-| `b` | En EXPORTAR: empezar o parar la grabación |
-| `q` | Salir |
+| Key | Action |
+|-----|--------|
+| `1-4` / `Tab` | Switch tab: CONNECTION · SIGNAL · NETWORKS · EXPORT |
+| `h` | Help |
+| `r` | Refresh data |
+| `s` | Save human TXT + AI JSON report with timestamp |
+| `i` | Switch wireless interface |
+| arrows / `j` `k` | Scroll the network list (NETWORKS tab) |
+| `+` / `-` | Faster / slower screen refresh |
+| `d` / `c` / `u` | In EXPORT: destination, cadence, duration |
+| `b` | In EXPORT: start / stop recording |
+| `q` | Quit |
 
-Si prefieres no usar la interfaz, también existen `--txt`, `--json`,
-`--save prefijo`, `--save-txt f.txt`, `--save-json f.json`,
-`--record seg` (grabación por periodos), `--list-interfaces` y `--demo`
-(datos de prueba sin hardware).
+Fits an 80×24 terminal (default SSH size on Raspberry Pi OS Lite).
 
-## Exportación de datos
+### Periodic recording
 
-| Destino | Formato | Contenido |
-|---------|---------|-----------|
-| Usuario | `.txt` | Informe legible: conexión, IP, señal, calidad y tabla de redes |
-| IA | `.json` | Todo: metadatos (fecha, host, kernel), interfaz, enlace, IP, estadísticas de ruido/errores de `/proc/net/wireless`, redes detectadas con seguridad RSN/WPA y salidas crudas de `iw`/`wpa_cli`/`iwconfig` |
+Two ways to record how your network evolves over time (not just a snapshot):
 
-El formato del JSON está documentado en
-[docs/FORMATO_DATOS.md](docs/FORMATO_DATOS.md) y hay un ejemplo en
-[examples/](examples/). Los datos se recogen con `iw`, `wpa_cli` (nativo de
-Raspberry Pi OS) o `iwconfig`, según lo que haya instalado.
+**From the UI**: tab `4` (EXPORT). `d` picks the destination (human → AI → both), `c` the cadence (every 1-60 s), `u` the duration (30 s up to unlimited), `b` starts/stops. When it stops you get:
 
-## Grabación por periodos
+- `analizador_serie_<date>.txt` — one readable line per sample.
+- `analizador_serie_<date>.jsonl` — one JSON object per sample (for AI).
+- `analizador_serie_<date>_resumen.json` — signal/bitrate averages, min/max, and every network seen with its mean signal.
 
-Para guardar cómo evoluciona la red durante un tiempo (no solo el momento
-actual) tienes dos caminos:
-
-**Desde la interfaz**: pestaña `4` (EXPORTAR). Con `d` eliges el destino
-(humano → IA → ambos), con `c` la cadencia (cada 1-60 s), con `u` la duración
-(30 s hasta continuo) y con `b` empiezas o paras. Al parar se escriben:
-
-- `analizador_serie_<fecha>.txt` — una línea legible por muestra.
-- `analizador_serie_<fecha>.jsonl` — un JSON por muestra (para IA).
-- `analizador_serie_<fecha>_resumen.json` — media/mín/máx de señal y bitrate y
-  todas las redes vistas con su señal media.
-
-**Sin interfaz** (ideal para scripts o SSH largos):
+**Headless** (great for scripts and long SSH sessions):
 
 ```bash
-sudo analizador --record 300 --every 5 --dest ambos
-sudo analizador --record 0 --every 10 --dest ia --prefix noche   # hasta Ctrl+C
+sudo analizador --record 300 --every 5 --dest both
+sudo analizador --record 0 --every 10 --dest ia --prefix night   # until Ctrl+C
 ```
 
-## Problemas frecuentes
+### One-shot exports without the UI
 
-### `error: externally-managed-environment` al usar pip
+`--txt`, `--json`, `--save prefix`, `--save-txt f.txt`, `--save-json f.json`, `--list-interfaces`, `--demo` (fake data, no hardware needed).
 
-Las versiones recientes de Raspberry Pi OS (y Debian 12+) bloquean
-`pip3 install` global para proteger el sistema (PEP 668). Opciones, de mejor
-a más directa:
+## Where the data comes from
+
+First available wins:
+
+1. `iw` (link, scan, interface info)
+2. `wpa_cli status` + `wpa_cli signal_poll` (native on Raspberry Pi OS: SSID, BSSID, IP, RSSI, rate)
+3. `iwconfig` (fallback)
+4. `/proc/net/wireless` (signal, noise, kernel error counters)
+
+The AI-ready JSON schema is documented in [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md), with an example in [examples/](examples/).
+
+## Troubleshooting
+
+### `error: externally-managed-environment` when using pip
+
+Recent Raspberry Pi OS and Debian 12+ block system-wide `pip3 install` (PEP 668). Best options:
 
 ```bash
-# 1. Con el instalador (gestiona esto automáticamente):
+# 1. The installer handles this automatically:
 wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
 
-# 2. Con pipx, que crea un entorno virtual por ti:
+# 2. pipx creates a virtual environment for you:
 sudo apt install -y pipx
 pipx install analizador
 
-# 3. Directo con la opción que recomienda el propio error:
+# 3. Or the flag the error message itself suggests:
 sudo pip3 install --break-system-packages analizador
 ```
 
-Nota: el instalador es el único que hace todo solo (instala `python3-pip`,
-`iw` y `wireless-tools` si faltan).
+### No nearby networks shown
 
-### No se detectan redes del entorno
+Scanning (`iw scan`) needs root: run `sudo analizador`.
 
-El escaneo (`iw scan`) necesita root: ejecuta `sudo analizador`.
-
-## Publicar una versión nueva en PyPI
-
-El paquete se publica automáticamente al crear una etiqueta:
+## Development
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git clone https://github.com/kekotxu3/analizador.git
+cd analizador
+pip install pyte  # only for the PTY integration tests
+make test         # unit tests + terminal integration tests
 ```
 
-Requisito único: activar "Trusted Publisher" en pypi.org para el proyecto
-`analizador` apuntando al repositorio `kekotxu3/analizador` y el workflow
-`.github/workflows/publish.yml` (o añadir el secret `PYPI_API_TOKEN`).
+New PyPI releases publish automatically when a `v*` tag is pushed (GitHub Actions + Trusted Publisher).
 
-## Estructura del proyecto
+## License
 
-```
-analizador/
-├── src/analizador/     # código (scanner, TUI, exportadores, CLI)
-├── docs/               # uso y formato de datos
-├── examples/           # capturas de ejemplo
-├── tests/              # pruebas automáticas
-├── install.sh          # instalación en un comando, sin clonar
-├── .github/workflows/  # publicación automática en PyPI
-├── Makefile            # make install / make test / make demo
-└── pyproject.toml      # empaquetado (pip install analizador)
-```
-
-## Licencia
-
-MIT — ver [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE).
