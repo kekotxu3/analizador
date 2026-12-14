@@ -3,17 +3,19 @@
 import argparse
 import os
 import sys
+import time
 
 from . import __version__
 from .demo import demo_snapshot
 from .export import format_txt, save_json, save_txt, snapshot_to_json_string
+from .recorder import DESTINOS, RecordingConfig, Recorder
 
 
 def build_parser():
     parser = argparse.ArgumentParser(
         prog="analizador",
-        description="Monitor inalámbrico estilo wavemon con exportación de datos "
-        "para humanos (TXT) y para IA (JSON completo).",
+        description="Monitor inalámbrico estilo wavemon con pestañas, gráfico de señal, "
+        "exportación para humanos (TXT) y para IA (JSON), y grabación por periodos.",
     )
     parser.add_argument("-i", "--interface", help="Interfaz inalámbrica a analizar (por defecto, la primera detectada)")
     parser.add_argument("--list-interfaces", action="store_true", help="Listar interfaces inalámbricas disponibles y salir")
@@ -22,8 +24,12 @@ def build_parser():
     parser.add_argument("--save-txt", metavar="FICHERO", help="Guardar informe legible en FICHERO")
     parser.add_argument("--save-json", metavar="FICHERO", help="Guardar instantánea JSON en FICHERO")
     parser.add_argument("--save", nargs="?", const="", metavar="PREFIJO", help="Guardar TXT y JSON (prefijo opcional de los ficheros)")
+    parser.add_argument("--record", type=float, default=None, metavar="SEG", help="Grabar muestras durante SEG segundos (0 = hasta Ctrl+C) sin interfaz")
+    parser.add_argument("--every", type=float, default=5.0, metavar="SEG", help="Cadencia de las muestras al grabar (por defecto 5 s)")
+    parser.add_argument("--dest", choices=DESTINOS, default="ambos", help="Destino de la grabación: humano, ia o ambos")
+    parser.add_argument("--prefix", default=None, metavar="PREFIJO", help="Prefijo de los ficheros de grabación")
     parser.add_argument("--demo", action="store_true", help="Usar una instantánea de demostración (sin hardware real)")
-    parser.add_argument("--interval", type=float, default=2.0, metavar="SEG", help="Intervalo de refresco de la interfaz (por defecto 2 s)")
+    parser.add_argument("--interval", type=float, default=1.0, metavar="SEG", help="Intervalo de refresco de la interfaz (por defecto 1 s)")
     parser.add_argument("--version", action="version", version=f"analizador {__version__}")
     return parser
 
@@ -41,6 +47,38 @@ def get_snapshot(args):
             print("No se detectaron interfaces inalámbricas.", file=sys.stderr)
         return None
     return scanner.snapshot(interface=args.interface)
+
+
+def run_recording(args):
+    config = RecordingConfig(
+        destino=args.dest,
+        cadencia_s=max(1, int(args.every)),
+        duracion_s=int(args.record) if args.record > 0 else None,
+    )
+    recorder = Recorder(config, prefix=args.prefix or "analizador_serie")
+    recorder.start()
+    print(f"Grabando ({config.destino}, cada {config.cadencia_s} s, "
+          f"duración {config.duracion_label()}). Ctrl+C para parar.")
+    try:
+        while recorder.active:
+            if args.demo:
+                from .demo import demo_snapshot
+
+                snapshot = demo_snapshot()
+            else:
+                from . import scanner
+
+                snapshot = scanner.snapshot(interface=args.interface)
+            recorder.record(snapshot)
+            time.sleep(min(0.5, config.cadencia_s))
+    except KeyboardInterrupt:
+        pass
+    finally:
+        paths = recorder.stop()
+    for destino in ("ia", "humano", "resumen"):
+        if paths.get(destino):
+            print(f"Guardado ({destino}): {paths[destino]}")
+    return 0
 
 
 def run_headless(args, snapshot):
@@ -76,6 +114,9 @@ def main(argv=None):
     if args.save is not None or args.save_txt or args.save_json:
         if not args.save and not args.save_txt and not args.save_json:
             args.save = ""
+
+    if args.record is not None:
+        return run_recording(args)
 
     snapshot = get_snapshot(args)
     if snapshot is None:

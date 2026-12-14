@@ -2,17 +2,20 @@
 """Test de integración de la TUI en un terminal real (PTY) de 80x24.
 
 Requiere la librería opcional `pyte` (emulador de terminal): pip install pyte.
-Verifica que la interfaz se dibuja sin excepciones con señal fuerte y débil,
-y que las teclas principales funcionan.
+Verifica las 4 pantallas (conexión, gráfico, redes, exportación), la grabación
+periódica y las teclas principales.
 
 Uso: python3 tests/tui_integration_test.py
 """
 
+import glob
+import json
 import os
 import pty
 import select
 import struct
 import sys
+import tempfile
 import termios
 import time
 import unittest
@@ -20,6 +23,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 COLS, ROWS = 80, 24
+WORKDIR = tempfile.mkdtemp(prefix="analizador_tui_")
 
 try:
     import pyte
@@ -27,19 +31,26 @@ except ImportError:
     pyte = None
 
 CHILD_CODE = """
-import sys
+import os, sys
 sys.path.insert(0, {src!r})
+os.chdir({workdir!r})
 from analizador.demo import demo_snapshot
 from analizador.ui import run_tui
 signal = float(sys.argv[1])
 snap = demo_snapshot()
 snap.link.signal_dbm = signal
 run_tui(snap, interval=3600.0)
-""".format(src=SRC)
+""".format(src=SRC, workdir=WORKDIR)
 
 
 @unittest.skipIf(pyte is None, "requiere pyte (pip install pyte)")
 class TestTuiIntegration(unittest.TestCase):
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+
+        shutil.rmtree(WORKDIR, ignore_errors=True)
+
     def run_tui_scenario(self, signal_dbm, keys):
         pid, fd = pty.fork()
         if pid == 0:
@@ -69,38 +80,88 @@ class TestTuiIntegration(unittest.TestCase):
                     break
                 stream.feed(chunk)
 
+        def text():
+            return "\n".join(screen.display)
+
+        def press(key, settle=0.35):
+            os.write(fd, key)
+            time.sleep(settle)
+            drain(0.8)
+
         time.sleep(2.0)
         drain()
-        text = "\n".join(screen.display)
-        for key in keys:
-            os.write(fd, key)
-            time.sleep(0.3)
-            drain(1.0)
-        text_after = "\n".join(screen.display)
-        os.write(fd, b"q")
-        time.sleep(0.5)
+        frames = {"0": text()}
+        for tag, key, expect in keys:
+            press(key)
+            frames[tag] = text()
+            if expect:
+                self.assertIn(expect, frames[tag], f"paso {tag}: pantalla:\n{frames[tag]}")
+        press(b"q", settle=0.5)
         drain(0.5)
         _, status = os.waitpid(pid, 0)
         exit_code = os.waitstatus_to_exitcode(status)
-        return text, text_after, exit_code
+        return frames, text(), exit_code
 
     def test_renders_with_strong_signal(self):
-        text, _, exit_code = self.run_tui_scenario(-35.0, [])
-        self.assertIn("ANALIZADOR", text)
-        self.assertIn("CONEXIÓN", text)
-        self.assertIn("NIVEL DE SEÑAL", text)
-        self.assertIn("REDES (1-5 de 5)", text)
-        self.assertIn("-35.0 dBm", text)
+        frames, _, exit_code = self.run_tui_scenario(-35.0, [])
+        self.assertIn("ANALIZADOR", frames["0"])
+        self.assertIn("CONEXIÓN", frames["0"])
+        self.assertIn("-35.0 dBm", frames["0"])
+        # Con las pestañas, la lista de redes solo se ve en la pantalla 3
+        self.assertNotIn("REDES (", frames["0"])
         self.assertEqual(exit_code, 0)
 
     def test_renders_with_weak_signal(self):
-        text, _, exit_code = self.run_tui_scenario(-88.0, [])
-        self.assertIn("-88.0 dBm", text)
+        frames, _, exit_code = self.run_tui_scenario(-88.0, [])
+        self.assertIn("-88.0 dBm", frames["0"])
         self.assertEqual(exit_code, 0)
 
+    def test_tabs_and_graph(self):
+        keys = [
+            ("pantalla 2", b"2", "SEÑAL dBm EN EL TIEMPO"),
+            ("pantalla 3", b"3", "REDES (1-5 de 5)"),
+            ("pantalla 4", b"4", "EXPORTACIÓN PERIÓDICA"),
+            ("tab cicla", b"\t", "CONEXIÓN"),
+        ]
+        frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
+        graph_frame = frames["pantalla 2"]
+        self.assertIn("#", graph_frame)
+        self.assertIn("-30", graph_frame)
+        self.assertIn("-100", graph_frame)
+        self.assertIn("REDES (1-5 de 5)", frames["pantalla 3"])
+        self.assertEqual(exit_code, 0)
+
+    def test_export_tab_and_recording(self):
+        keys = [
+            ("pantalla exportar", b"4", "EXPORTACIÓN PERIÓDICA"),
+            ("destino humano", b"d", "Qué exportar: humano"),
+            ("destino ia", b"d", "Qué exportar: ia"),
+            ("destino ambos", b"d", "Qué exportar: ambos"),
+            ("cadencia", b"c", None),
+            ("duración", b"u", None),
+            ("grabar", b"b", "GRABANDO"),
+            ("parar", b"b", "Grabación terminada"),
+        ]
+        frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
+        self.assertIn("Grabación terminada", frames["parar"])
+        self.assertEqual(exit_code, 0)
+
+        files = os.listdir(WORKDIR)
+        self.assertTrue(any(f.endswith(".jsonl") for f in files), files)
+        self.assertTrue(any(f.endswith(".txt") for f in files), files)
+        self.assertTrue(any(f.endswith("_resumen.json") for f in files), files)
+        summary_file = glob.glob(os.path.join(WORKDIR, "*_resumen.json"))[0]
+        with open(summary_file, encoding="utf-8") as handle:
+            summary = json.load(handle)
+        self.assertGreaterEqual(summary["muestras"], 1)
+
     def test_help_and_save(self):
-        _, text_after, exit_code = self.run_tui_scenario(-35.0, [b"h", b" ", b"s"])
-        self.assertIn("Guardado:", text_after)
+        keys = [
+            ("ayuda", b"h", "AYUDA"),
+            ("cerrar ayuda", b" ", "1-4 pantallas"),
+            ("guardar", b"s", "Guardado:"),
+        ]
+        frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
         self.assertEqual(exit_code, 0)
 
 

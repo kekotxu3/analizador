@@ -5,9 +5,17 @@ para **Raspberry Pi OS Lite** (funciona en cualquier Linux por SSH):
 
 - **Todo desde la interfaz**: escribe `sudo analizador` y gestiona todo con
   teclas: refrescar, guardar, cambiar de interfaz, ayuda integrada (`h`).
+- **Pestañas** (`1-4` o `Tab`): conexión, gráfico de señal en el tiempo (estilo
+  wavemon), redes del entorno y exportación periódica. Solo ves lo que te
+  interesa en cada momento.
+- **Refresco rápido**: la conexión y la señal se actualizan cada segundo por
+  defecto; el escaneo de redes va en segundo plano para no frenar la interfaz.
 - **Guardar cómodamente**: tecla `s` y se generan dos ficheros: un informe
   `.txt` legible para ti y una instantánea `.json` con **todos** los datos
   importantes para dársela a una IA.
+- **Grabación por periodos**: en la pestaña `EXPORTAR` eliges qué exportar
+  (humanos / IA / ambos), cada cuánto y durante cuánto tiempo; también
+  disponible sin interfaz con `--record`.
 
 Escrito en Python 3 puro (solo librería estándar, incluida `curses`).
 
@@ -50,17 +58,21 @@ analizador        # interfaz visual estilo wavemon (esto es todo lo que necesita
 
 | Tecla | Acción |
 |-------|--------|
+| `1-4` / `Tab` | Cambiar de pestaña: CONEXIÓN · SEÑAL · REDES · EXPORTAR |
 | `h` | Ayuda con todas las teclas |
 | `r` | Refrescar datos |
 | `s` | Guardar informe TXT (humano) + JSON (IA) con fecha y hora |
 | `i` | Cambiar de interfaz inalámbrica |
-| cursores / `j` `k` | Desplazarse por la lista de redes |
+| cursores / `j` `k` | Desplazarse por la lista de redes (pestaña REDES) |
 | `+` / `-` | Más o menos velocidad de refresco |
+| `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración de la grabación |
+| `b` | En EXPORTAR: empezar o parar la grabación |
 | `q` | Salir |
 
 Si prefieres no usar la interfaz, también existen `--txt`, `--json`,
 `--save prefijo`, `--save-txt f.txt`, `--save-json f.json`,
-`--list-interfaces` y `--demo` (datos de prueba sin hardware).
+`--record seg` (grabación por periodos), `--list-interfaces` y `--demo`
+(datos de prueba sin hardware).
 
 ## Exportación de datos
 
@@ -73,6 +85,27 @@ El formato del JSON está documentado en
 [docs/FORMATO_DATOS.md](docs/FORMATO_DATOS.md) y hay un ejemplo en
 [examples/](examples/). Los datos se recogen con `iw`, `wpa_cli` (nativo de
 Raspberry Pi OS) o `iwconfig`, según lo que haya instalado.
+
+## Grabación por periodos
+
+Para guardar cómo evoluciona la red durante un tiempo (no solo el momento
+actual) tienes dos caminos:
+
+**Desde la interfaz**: pestaña `4` (EXPORTAR). Con `d` eliges el destino
+(humano → IA → ambos), con `c` la cadencia (cada 1-60 s), con `u` la duración
+(30 s hasta continuo) y con `b` empiezas o paras. Al parar se escriben:
+
+- `analizador_serie_<fecha>.txt` — una línea legible por muestra.
+- `analizador_serie_<fecha>.jsonl` — un JSON por muestra (para IA).
+- `analizador_serie_<fecha>_resumen.json` — media/mín/máx de señal y bitrate y
+  todas las redes vistas con su señal media.
+
+**Sin interfaz** (ideal para scripts o SSH largos):
+
+```bash
+sudo analizador --record 300 --every 5 --dest ambos
+sudo analizador --record 0 --every 10 --dest ia --prefix noche   # hasta Ctrl+C
+```
 
 ## Problemas frecuentes
 

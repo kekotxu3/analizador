@@ -1,5 +1,6 @@
 """Instantánea de demostración para probar sin hardware inalámbrico."""
 
+from . import __version__
 from .models import (
     AccessPoint,
     InterfaceInfo,
@@ -108,7 +109,7 @@ def demo_snapshot():
         access_points=access_points,
         meta={
             "tool": "analizador",
-            "version": "0.1.1",
+            "version": __version__,
             "mode": "demo",
             "timestamp_utc": "2025-01-01T12:00:00+00:00",
             "timestamp_local": "2025-01-01T13:00:00+01:00",

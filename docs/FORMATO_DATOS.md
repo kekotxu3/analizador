@@ -9,7 +9,7 @@ esquema estable y autocontenido: una IA puede leerlo sin contexto adicional.
 {
   "meta": {
     "tool": "analizador",
-    "version": "0.1.1",
+    "version": "0.2.0",
     "mode": "live",
     "timestamp_utc": "...",
     "timestamp_local": "...",
@@ -108,3 +108,53 @@ Preguntas típicas que una IA puede responder con este JSON:
   resto de campos funcionan sin root.
 - `analizador --demo` genera este mismo esquema con datos ficticios, útil para
   probar integraciones sin hardware.
+
+## Grabación periódica (`--record` o pestaña EXPORTAR)
+
+Al grabar durante un periodo se crean hasta tres ficheros con el mismo sello
+de tiempo:
+
+### Serie para IA: `analizador_serie_<fecha>.jsonl`
+
+Una línea por muestra, cada una es el mismo esquema de instantánea de arriba
+pero **sin los volcados crudos** (`raw` va vacío) para que el fichero sea
+compacto:
+
+```jsonc
+{"meta": {...}, "interfaces": [...], "selected_interface": "wlan0",
+ "interface": {...}, "link": {...}, "proc_wireless": {...},
+ "access_points": [...]}
+```
+
+### Serie para humanos: `analizador_serie_<fecha>.txt`
+
+Una línea por muestra:
+
+```text
+2025-01-01T13:00:00 SSID=MiRed señal=-52.0dBm calidad=58/70 bitrate=866.7Mbps IP=192.168.1.42 redes=5 mejor=-44dBm
+```
+
+### Resumen: `analizador_serie_<fecha>_resumen.json`
+
+Escrito al parar la grabación, con las estadísticas de todo el periodo:
+
+```jsonc
+{
+  "tipo": "resumen_de_grabacion",
+  "muestras": 60,
+  "inicio": "...", "fin": "...",
+  "host": "raspberrypi", "interfaz": "wlan0",
+  "señal": {"media_dbm": -53.2, "min_dbm": -61.0, "max_dbm": -47.0},
+  "bitrate_mbit_s": {"media": 820.1, "max": 866.7},
+  "redes_vistas": {
+    "a4:2b:b0:11:22:33": {
+      "ssid": "MiRed", "band": "2.4 GHz", "samples": 60,
+      "signal_media_dbm": -44.1, "signal_max_dbm": -42.0
+    }
+  },
+  "meta_ficheros": {
+    "serie_ia": "...jsonl", "serie_humano": "...txt",
+    "cadencia_s": 5, "destino": "ambos"
+  }
+}
+```

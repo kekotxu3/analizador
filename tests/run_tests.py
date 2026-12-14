@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from analizador import export, scanner  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
-from analizador.ui import histogram, quality_from_signal  # noqa: E402
+from analizador.ui import graph_lines, histogram, quality_from_signal  # noqa: E402
+from analizador.recorder import RecordingConfig, Recorder, build_summary, format_sample_txt, sample_from_snapshot  # noqa: E402
 
 IW_SCAN_OUTPUT = """\
 BSS a4:2b:b0:11:22:33(on wlan0) -- associated
@@ -233,6 +234,96 @@ class TestUiHelpers(unittest.TestCase):
             pass
 
 
+class TestGraph(unittest.TestCase):
+    def test_shape(self):
+        lines = graph_lines([-52.0] * 5, width=5, height=8)
+        self.assertEqual(len(lines), 8)
+        for line in lines:
+            self.assertLessEqual(len(line), 10)
+        joined = "\n".join(lines)
+        self.assertIn("#", joined)
+        self.assertIn("-30", lines[0])
+        self.assertIn("-100", lines[-1])
+
+    def test_bar_height_grows_with_signal(self):
+        def bar_height(dbm):
+            lines = graph_lines([float(dbm)], width=1, height=10)
+            return sum(line.count("#") for line in lines)
+
+        self.assertGreater(bar_height(-40), bar_height(-60))
+        self.assertGreater(bar_height(-60), bar_height(-90))
+
+    def test_never_crashes_on_any_signal(self):
+        for dbm in range(-120, 21):
+            graph_lines([float(dbm)], width=3, height=6)
+
+    def test_empty_history(self):
+        lines = graph_lines([], width=4, height=6)
+        self.assertEqual(len(lines), 6)
+        self.assertTrue(all("#" not in line for line in lines))
+
+
+class TestRecorder(unittest.TestCase):
+    def test_config_cycles(self):
+        config = RecordingConfig()
+        self.assertEqual(config.destino, "ambos")
+        config.next_destino()
+        self.assertEqual(config.destino, "humano")
+        config.next_cadencia()
+        self.assertEqual(config.cadencia_s, 10)
+        config.next_duracion()
+        self.assertEqual(config.duracion_s, 30)
+        self.assertEqual(config.duracion_label(), "30 s")
+
+    def test_sample_strips_raw_but_keeps_data(self):
+        sample = sample_from_snapshot(demo_snapshot())
+        self.assertEqual(sample["link"]["raw"], "")
+        for ap in sample["access_points"]:
+            self.assertEqual(ap["raw"], "")
+        self.assertEqual(sample["link"]["ssid"], "MiRed_5G")
+        self.assertEqual(len(sample["access_points"]), 5)
+
+    def test_format_sample_txt(self):
+        line = format_sample_txt(sample_from_snapshot(demo_snapshot()))
+        self.assertIn("MiRed_5G", line)
+        self.assertIn("señal=-52.0dBm", line)
+        self.assertIn("IP=192.168.1.42", line)
+        self.assertIn("redes=5", line)
+
+    def test_build_summary(self):
+        samples = [sample_from_snapshot(demo_snapshot()) for _ in range(3)]
+        summary = build_summary(samples)
+        self.assertEqual(summary["muestras"], 3)
+        self.assertEqual(summary["señal"]["max_dbm"], -52.0)
+        self.assertIn("a4:2b:b0:11:22:32", summary["redes_vistas"])
+
+    def test_recorder_full_flow(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            config = RecordingConfig(destino="ambos", cadencia_s=1, duracion_s=3)
+            recorder = Recorder(config, prefix=os.path.join(tmp, "serie"))
+            recorder.start()
+            for now in (0, 0.5, 1, 2, 3):
+                recorder.record(demo_snapshot(), now=now)
+            self.assertFalse(recorder.active)
+            self.assertEqual(len(recorder.samples), 4)
+
+            with open(recorder.paths["ia"], encoding="utf-8") as handle:
+                lines = [json.loads(line) for line in handle if line.strip()]
+            self.assertEqual(len(lines), 4)
+            self.assertEqual(lines[0]["link"]["ssid"], "MiRed_5G")
+
+            with open(recorder.paths["humano"], encoding="utf-8") as handle:
+                txt = handle.read()
+            self.assertEqual(txt.count("\n"), 4)
+
+            with open(recorder.paths["resumen"], encoding="utf-8") as handle:
+                summary = json.load(handle)
+            self.assertEqual(summary["muestras"], 4)
+            self.assertEqual(summary["meta_ficheros"]["cadencia_s"], 1)
+
+
 class TestCli(unittest.TestCase):
     def run_cli(self, *args):
         env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
@@ -275,6 +366,20 @@ class TestCli(unittest.TestCase):
     def test_list_interfaces_without_hardware(self):
         result = self.run_cli("--list-interfaces")
         self.assertIn(result.returncode, (0,))
+
+    def test_record_headless(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = os.path.join(tmp, "serie")
+            result = self.run_cli("--demo", "--record", "2", "--every", "1",
+                                  "--dest", "ambos", "--prefix", prefix)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            files = [f for f in os.listdir(tmp) if f.startswith("serie")]
+            self.assertTrue(any(f.endswith(".jsonl") for f in files), files)
+            self.assertTrue(any(f.endswith(".txt") for f in files), files)
+            self.assertTrue(any(f.endswith("_resumen.json") for f in files), files)
+
 
 
 if __name__ == "__main__":

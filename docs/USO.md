@@ -9,16 +9,35 @@ sudo analizador
 Eso es todo: se abre el modo visual (TUI estilo wavemon) y **todo se hace con
 teclas desde la interfaz**. Usa `h` dentro del programa para ver la ayuda.
 
+## Pantallas (pestañas)
+
+El programa se organiza en 4 pestañas, para que no tengas que ver todo el
+rato. Cambia con las teclas `1`-`4` o con `Tab`:
+
+| # | Pestaña | Contenido |
+|---|---------|-----------|
+| 1 | CONEXIÓN | Estado del enlace: SSID, BSSID, señal, calidad, bitrate, IP y datos de `/proc/net/wireless` |
+| 2 | SEÑAL | Gráfico de barras del nivel dBm en el tiempo (estilo wavemon) con media, mín y máx |
+| 3 | REDES | Todas las redes del entorno con señal, canal, banda y seguridad (cursores para hacer scroll) |
+| 4 | EXPORTAR | Grabación periódica: qué exportar, cada cuánto, cuánto tiempo y estado |
+
+La conexión y la señal se refrescan cada 1 s por defecto (ajustable con `+` /
+`-`); el escaneo de redes se hace en segundo plano cada 10 s para que la
+interfaz no se congele.
+
 ## Teclas en el modo visual
 
 | Tecla | Acción |
 |-------|--------|
+| `1-4` / `Tab` | Cambiar de pestaña |
 | `h` | Ayuda con todas las teclas |
 | `r` | Refrescar los datos |
 | `s` | Guardar informe TXT (humano) + JSON (IA) con fecha y hora |
 | `i` | Cambiar de interfaz inalámbrica |
-| cursores / `j` `k` | Desplazarse por la lista de redes |
+| cursores / `j` `k` | Desplazarse por la lista de redes (pestaña REDES) |
 | `+` / `-` | Más o menos velocidad de refresco |
+| `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración |
+| `b` | En EXPORTAR: empezar o parar la grabación |
 | `q` | Salir |
 
 La pantalla está pensada para caber en 80×24 (terminal por SSH en Raspberry Pi
@@ -40,7 +59,11 @@ OS Lite) y usa solo caracteres ASCII en la consola.
 | `analizador --json` | Imprime la instantánea JSON en pantalla |
 | `analizador --list-interfaces` | Lista interfaces inalámbricas |
 | `analizador --demo` | Datos ficticios para probar sin hardware |
-| `analizador --interval 1` | Segundos entre refrescos |
+| `analizador --interval 1` | Segundos entre refrescos (por defecto 1 s) |
+| `analizador --record 300` | Graba muestras durante 300 s sin interfaz (`0` = hasta Ctrl+C) |
+| `analizador --every 5` | Cadencia de las muestras al grabar (por defecto 5 s) |
+| `analizador --dest ambos` | Destino de la grabación: `humano`, `ia` o `ambos` |
+| `analizador --prefix noche` | Prefijo de los ficheros de grabación |
 
 ## Origen de los datos
 
@@ -60,4 +83,9 @@ sudo analizador
 
 # Captura única para pegársela a una IA
 sudo analizador --save captura_red
+
+# Grabar 10 minutos, una muestra cada 5 s, en ambos formatos
+sudo analizador --record 600 --every 5
+
+# O desde la interfaz: pestaña 4 (EXPORTAR), configura con d/c/u y pulsa b
 ```
