@@ -287,7 +287,12 @@ class Tui:
         try:
             data = client.login(email, password)
         except cloud.PCloudError as error:
-            self.message = f"No se pudo entrar en la nube: {error}"
+            if error.code == 2000:
+                self.message = "pCloud rechazó el login: revisa el email y la contraseña"
+            elif error.code == 4000:
+                self.message = "Demasiados intentos: espera unos minutos y prueba otra vez"
+            else:
+                self.message = f"No se pudo entrar en la nube: {error}"
             return
         except OSError as error:
             self.message = f"Sin conexión con pCloud: {error}"

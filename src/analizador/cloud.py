@@ -60,6 +60,12 @@ class PCloudError(Exception):
         self.code = code
 
 
+def password_digest(username, password, digest):
+    """Fórmula oficial de pCloud: sha1(password + sha1(username_minúsculas) + digest)."""
+    username_sha1 = hashlib.sha1(username.lower().encode("utf-8")).hexdigest()
+    return hashlib.sha1((password + username_sha1 + digest).encode("utf-8")).hexdigest()
+
+
 def _multipart(params, files):
     boundary = "----analizador" + os.urandom(12).hex()
     chunks = []
@@ -108,22 +114,44 @@ class PCloud:
         return data
 
     def login(self, user, password):
-        """Inicia sesión con email y contraseña; guarda el token en self.auth."""
-        apis = [self.api]
+        """Inicia sesión con email y contraseña; guarda el token en self.auth.
+
+        Prueba primero la contraseña normal por HTTPS (método recomendado por
+        pCloud para SSL) y, si falla, la autenticación digest oficial. Si la
+        cuenta está en el centro de datos europeo reintenta con eapi.pcloud.com.
+        """
+        hosts = [self.api]
         if os.environ.get("ANALIZADOR_PCLOUD_API") is None and self.api == DEFAULT_API:
-            apis.append(EU_API)
+            hosts.append(EU_API)
         last_error = None
-        for api in apis:
-            self.api = api
+        for host in hosts:
+            self.api = host
             try:
-                digest = self._call("getdigest")["digest"]
-                hashed = hashlib.sha1((password + digest).encode("utf-8")).hexdigest()
-                data = self._call(
-                    "login",
-                    {"username": user, "user": user, "password": hashed, "getauth": 1},
-                )
+                data = self._login_attempt(user, password)
                 self.auth = data["auth"]
                 return data
+            except PCloudError as error:
+                last_error = error
+        raise last_error
+
+    def _login_attempt(self, user, password):
+        digest = self._call("getdigest")["digest"]
+        variants = (
+            ("userinfo", {"username": user, "password": password, "getauth": 1}),
+            (
+                "login",
+                {
+                    "username": user,
+                    "digest": digest,
+                    "passworddigest": password_digest(user, password, digest),
+                    "getauth": 1,
+                },
+            ),
+        )
+        last_error = None
+        for endpoint, params in variants:
+            try:
+                return self._call(endpoint, params)
             except PCloudError as error:
                 last_error = error
         raise last_error

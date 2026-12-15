@@ -476,6 +476,48 @@ class TestCloud(unittest.TestCase):
         cloud.PCloud().login(USER, PASSWORD)
         self.assertEqual(self.server.login_params.get("username"), USER)
 
+    def test_login_by_plain_password_over_https(self):
+        # Primer intento: username + password por HTTPS (userinfo, método
+        # recomendado por pCloud para SSL).
+        client = cloud.PCloud()
+        client.login(USER, PASSWORD)
+        self.assertEqual(self.server.login_params.get("username"), USER)
+        self.assertEqual(self.server.login_params.get("password"), PASSWORD)
+
+    def test_login_by_official_digest_formula(self):
+        # Segundo intento: passworddigest = sha1(password + sha1(username_minusculas) + digest)
+        import hashlib as _hashlib
+
+        client = cloud.PCloud()
+        original_call = client._call
+
+        def userinfo_rejects(endpoint, params=None, files=None):
+            if endpoint == "userinfo" and params and params.get("username"):
+                raise cloud.PCloudError(2000, "Log in failed.")
+            return original_call(endpoint, params, files)
+
+        client._call = userinfo_rejects
+        data = client.login(USER, PASSWORD)
+        self.assertEqual(data["auth"], "TOKEN123")
+        self.assertEqual(self.server.login_params.get("username"), USER)
+        self.assertIn("passworddigest", self.server.login_params)
+        expected = _hashlib.sha1(
+            (PASSWORD + _hashlib.sha1(USER.lower().encode()).hexdigest() + "deadbeefdigest").encode()
+        ).hexdigest()
+        self.assertEqual(self.server.login_params["passworddigest"], expected)
+
+    def test_password_digest_formula(self):
+        digest = "deadbeefdigest"
+        expected = "abc"
+        import hashlib as _hashlib
+
+        value = cloud.password_digest("USER@Example.com", "pw", digest)
+        manual = _hashlib.sha1(
+            ("pw" + _hashlib.sha1(b"user@example.com").hexdigest() + digest).encode()
+        ).hexdigest()
+        self.assertEqual(value, manual)
+        self.assertNotEqual(value, expected)
+
     def test_login_bad_password(self):
         with self.assertRaises(cloud.PCloudError):
             cloud.PCloud().login(USER, "incorrecta")

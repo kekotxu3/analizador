@@ -13,8 +13,9 @@ DIGEST = "deadbeefdigest"
 TOKEN = "TOKEN123"
 
 
-def _expected_password():
-    return hashlib.sha1((PASSWORD + DIGEST).encode("utf-8")).hexdigest()
+def _expected_passworddigest():
+    username_sha1 = hashlib.sha1(USER.lower().encode("utf-8")).hexdigest()
+    return hashlib.sha1((PASSWORD + username_sha1 + DIGEST).encode("utf-8")).hexdigest()
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -32,20 +33,29 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlparse(self.path)
         params = {key: values[0] for key, values in parse_qs(url.query).items()}
+        mock = self.server.mock
         if url.path == "/getdigest":
             self._reply({"result": 0, "digest": DIGEST})
-        elif url.path == "/login":
-            if self.server.mock is not None:
-                self.server.mock.login_params = params
-            if params.get("username") == USER and params.get("password") == _expected_password():
+        elif url.path == "/userinfo":
+            if mock is not None and params.get("username"):
+                mock.login_params = params
+            if (
+                params.get("auth") == TOKEN
+                or (params.get("username") == USER and params.get("password") == PASSWORD)
+            ):
                 self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
             else:
-                self._reply({"result": 1000, "error": "Invalid email or password."})
-        elif url.path == "/userinfo":
-            if params.get("auth") == TOKEN:
-                self._reply({"result": 0, "user": {"email": USER}})
+                self._reply({"result": 2000, "error": "Log in failed."})
+        elif url.path == "/login":
+            if mock is not None and params.get("username"):
+                mock.login_params = params
+            if (
+                params.get("username") == USER
+                and params.get("passworddigest") == _expected_passworddigest()
+            ):
+                self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
             else:
-                self._reply({"result": 2000, "error": "Log in required."})
+                self._reply({"result": 2000, "error": "Log in failed."})
         else:
             self._reply({"result": 1000, "error": "unknown method"})
 
