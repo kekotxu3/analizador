@@ -3,6 +3,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -598,6 +599,79 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Nube sin configurar", buffer.getvalue())
 
+
+@unittest.skipIf(shutil.which("dpkg-deb") is None, "requiere dpkg-deb (Linux/Debian)")
+class TestDeb(unittest.TestCase):
+    """El .deb debe construirse y llevar el código y wrapper correctos."""
+
+    @classmethod
+    def setUpClass(cls):
+        subprocess.run(
+            ["bash", os.path.join(ROOT, "scripts", "build_deb.sh")],
+            check=True, cwd=ROOT, capture_output=True,
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(os.path.join(ROOT, "build", "deb_root"), ignore_errors=True)
+
+    def deb_path(self):
+        from analizador import __version__
+
+        return os.path.join(ROOT, "build", f"analizador_{__version__}_all.deb")
+
+    def test_deb_builds_with_right_metadata(self):
+        from analizador import __version__
+
+        self.assertTrue(os.path.exists(self.deb_path()))
+        info = subprocess.run(
+            ["dpkg-deb", "-I", self.deb_path()],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        self.assertIn(f"Version: {__version__}", info)
+        self.assertIn("Depends: python3", info)
+        self.assertIn("Architecture: all", info)
+
+    def test_deb_contains_package_and_wrapper(self):
+        files = subprocess.run(
+            ["dpkg-deb", "-c", self.deb_path()],
+            check=True, capture_output=True, text=True,
+        ).stdout
+        self.assertIn("./usr/bin/analizador", files)
+        self.assertIn("./usr/lib/python3/dist-packages/analizador/ui.py", files)
+        self.assertIn("./usr/lib/python3/dist-packages/analizador/cli.py", files)
+
+    def test_deb_wrapper_runs_with_system_python(self):
+        tarball = subprocess.run(
+            ["dpkg-deb", "--fsys-tarfile", self.deb_path()],
+            check=True, capture_output=True,
+        ).stdout
+        entry = subprocess.run(
+            ["tar", "-xO", "./usr/bin/analizador"],
+            input=tarball, check=True, capture_output=True,
+        ).stdout.decode()
+        self.assertTrue(entry.startswith("#!/usr/bin/python3"), entry)
+        self.assertIn("from analizador.cli import main", entry)
+
+    def test_deb_payload_imports(self):
+        from analizador import __version__
+
+        extract = tempfile.mkdtemp(prefix="deb_payload_")
+        try:
+            subprocess.run(
+                ["dpkg-deb", "-x", self.deb_path(), extract],
+                check=True, capture_output=True,
+            )
+            dist = os.path.join(extract, "usr", "lib", "python3", "dist-packages")
+            env = dict(os.environ, PYTHONPATH=dist)
+            code = "import analizador, analizador.ui, analizador.cloud; print(analizador.__version__)"
+            result = subprocess.run(
+                [sys.executable, "-c", code], env=env,
+                check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(result.stdout.strip(), __version__)
+        finally:
+            shutil.rmtree(extract, ignore_errors=True)
 
 
 if __name__ == "__main__":

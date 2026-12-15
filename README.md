@@ -6,8 +6,8 @@
 
 ![Captura de la interfaz](docs/captura_tui.svg)
 
-[![PyPI](https://img.shields.io/pypi/v/analizador)](https://pypi.org/project/analizador/)
-[![Python](https://img.shields.io/pypi/pyversions/analizador)](https://pypi.org/project/analizador/)
+[![Release](https://img.shields.io/github/v/release/kekotxu3/analizador)](https://github.com/kekotxu3/analizador/releases/latest)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](#installation)
 [![CI](https://github.com/kekotxu3/analizador/actions/workflows/test.yml/badge.svg)](https://github.com/kekotxu3/analizador/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Raspberry%20Pi%20%7C%20Linux-lightgrey)](#installation)
@@ -29,6 +29,15 @@ wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh 
 
 The installer sets up `python3-pip`, `iw` and `wireless-tools` automatically if missing, then installs the package.
 
+### .deb package (apt, no pip needed)
+
+Download the `.deb` from the latest release and install it with apt:
+
+```bash
+wget -O analizador.deb https://github.com/kekotxu3/analizador/releases/latest/download/analizador.deb
+sudo apt install ./analizador.deb
+```
+
 ### From PyPI
 
 ```bash
@@ -37,6 +46,7 @@ sudo pip3 install analizador
 
 > On recent Raspberry Pi OS / Debian 12+, pip is blocked system-wide (PEP 668).
 > Use the installer above, `pipx`, or add `--break-system-packages`.
+> If pip itself is missing: `sudo apt install -y python3-pip`.
 
 ### On Raspberry Pi OS Lite
 

@@ -6,8 +6,8 @@
 
 ![Captura de la interfaz](docs/captura_tui.svg)
 
-[![PyPI](https://img.shields.io/pypi/v/analizador)](https://pypi.org/project/analizador/)
-[![Python](https://img.shields.io/pypi/pyversions/analizador)](https://pypi.org/project/analizador/)
+[![Release](https://img.shields.io/github/v/release/kekotxu3/analizador)](https://github.com/kekotxu3/analizador/releases/latest)
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](#instalaci%C3%B3n)
 [![CI](https://github.com/kekotxu3/analizador/actions/workflows/test.yml/badge.svg)](https://github.com/kekotxu3/analizador/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Raspberry%20Pi%20%7C%20Linux-lightgrey)](#instalaci%C3%B3n)
@@ -42,11 +42,25 @@ paquete sin que tengas que clonar nada:
 wget -qO- https://raw.githubusercontent.com/kekotxu3/analizador/main/install.sh | sudo bash
 ```
 
-Cuando el paquete esté publicado en PyPI, bastará con:
+### Paquete .deb (con apt, sin pip)
+
+Descarga el `.deb` de la última release e instálalo con apt:
+
+```bash
+wget -O analizador.deb https://github.com/kekotxu3/analizador/releases/latest/download/analizador.deb
+sudo apt install ./analizador.deb
+```
+
+### Con pip (cuando esté publicado en PyPI)
 
 ```bash
 sudo pip3 install analizador
 ```
+
+> En Raspberry Pi OS reciente y Debian 12+, pip bloquea la instalación global
+> (PEP 668). Usa el instalador de arriba, `pipx`, o añade
+> `--break-system-packages`. Si ni siquiera tienes pip:
+> `sudo apt install -y python3-pip`.
 
 ### En Raspberry Pi OS Lite
 
