@@ -33,6 +33,23 @@ Escrito en Python 3 puro (solo librería estándar, incluida `curses`).
 
 ## Instalación
 
+### Repositorio APT (recomendado: `apt install analizador`, se actualiza con `apt upgrade`)
+
+Configuración única en Raspberry Pi OS / Debian:
+
+```bash
+echo "deb [trusted=yes] https://kekotxu3.github.io/analizador/apt ./" | sudo tee /etc/apt/sources.list.d/analizador.list
+sudo apt update
+sudo apt install analizador
+```
+
+A partir de ahí, cada release publicada en GitHub se recoge con el `apt` de
+siempre:
+
+```bash
+sudo apt update && sudo apt upgrade
+```
+
 ### Forma fácil (un comando, sin clonar nada)
 
 Ejecuta el instalador publicado en el propio repositorio, que instala el

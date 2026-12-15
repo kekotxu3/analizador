@@ -1,0 +1,53 @@
+name: Repo APT
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release (ej. v0.3.5)"
+        required: true
+        default: "v0.3.5"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Construir paquete .deb
+        run: ./scripts/build_deb.sh
+      - name: Montar sitio del repositorio APT
+        run: |
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)"
+          mkdir -p site/apt
+          cp "build/analizador_${VERSION}_all.deb" site/apt/
+          cp build/analizador.deb site/apt/
+          ./scripts/build_apt_repo.sh site/apt
+          cp apt-repo/index.html site/index.html
+      - name: Activar GitHub Pages si no lo está
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Subir artefacto
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@v4

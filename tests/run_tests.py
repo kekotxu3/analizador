@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Pruebas del analizador: python3 tests/run_tests.py (sin dependencias)."""
 
+import gzip
+import hashlib
 import json
 import os
 import shutil
@@ -599,6 +601,56 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("Nube sin configurar", buffer.getvalue())
 
+
+@unittest.skipIf(shutil.which("dpkg-deb") is None, "requiere dpkg-deb (Linux/Debian)")
+class TestAptRepo(unittest.TestCase):
+    """El repo APT (Packages/Release) debe describir bien los .deb."""
+
+    @classmethod
+    def setUpClass(cls):
+        subprocess.run(
+            ["bash", os.path.join(ROOT, "scripts", "build_deb.sh")],
+            check=True, cwd=ROOT, capture_output=True,
+        )
+        from analizador import __version__
+
+        cls.version = __version__
+        cls.dir = tempfile.mkdtemp(prefix="apt_repo_")
+        shutil.copy(
+            os.path.join(ROOT, "build", f"analizador_{__version__}_all.deb"),
+            os.path.join(cls.dir, f"analizador_{__version__}_all.deb"),
+        )
+        subprocess.run(
+            ["bash", os.path.join(ROOT, "scripts", "build_apt_repo.sh"), cls.dir],
+            check=True, cwd=ROOT, capture_output=True,
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def test_packages_describes_the_deb(self):
+        with open(os.path.join(self.dir, "Packages"), encoding="utf-8") as handle:
+            packages = handle.read()
+        self.assertIn("Package: analizador", packages)
+        self.assertIn(f"Version: {self.version}", packages)
+        self.assertIn(f"Filename: ./analizador_{self.version}_all.deb", packages)
+        deb = os.path.join(self.dir, f"analizador_{self.version}_all.deb")
+        sha256 = hashlib.sha256(open(deb, "rb").read()).hexdigest()
+        self.assertIn(f"SHA256: {sha256}", packages)
+        self.assertIn(f"Size: {os.path.getsize(deb)}", packages)
+
+    def test_packages_gz_is_valid_and_matches(self):
+        with gzip.open(os.path.join(self.dir, "Packages.gz"), "rt", encoding="utf-8") as handle:
+            self.assertIn("Package: analizador", handle.read())
+
+    def test_release_lists_checksums(self):
+        with open(os.path.join(self.dir, "Release"), encoding="utf-8") as handle:
+            release = handle.read()
+        self.assertIn("SHA256:", release)
+        self.assertIn("Packages", release)
+        self.assertIn(f"analizador_{self.version}_all.deb", release)
+        self.assertIn("Architectures: all", release)
 
 @unittest.skipIf(shutil.which("dpkg-deb") is None, "requiere dpkg-deb (Linux/Debian)")
 class TestDeb(unittest.TestCase):

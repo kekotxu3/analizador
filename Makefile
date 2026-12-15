@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: install install-user uninstall run demo test deb clean
+.PHONY: install install-user uninstall run demo test deb apt-repo clean
 
 install:
 	./install.sh
@@ -13,6 +13,11 @@ uninstall:
 
 deb:
 	./scripts/build_deb.sh
+
+apt-repo: deb
+	mkdir -p build/apt
+	cp build/analizador.deb build/apt/
+	./scripts/build_apt_repo.sh build/apt
 
 run:
 	$(PY) -m analizador

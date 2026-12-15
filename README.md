@@ -21,6 +21,22 @@
 
 ## Installation
 
+### APT repository (recommended: `apt install analizador`, updated with `apt upgrade`)
+
+One-time setup on Raspberry Pi OS / Debian:
+
+```bash
+echo "deb [trusted=yes] https://kekotxu3.github.io/analizador/apt ./" | sudo tee /etc/apt/sources.list.d/analizador.list
+sudo apt update
+sudo apt install analizador
+```
+
+From then on, every release published on GitHub is picked up by the normal:
+
+```bash
+sudo apt update && sudo apt upgrade
+```
+
 ### One command (nothing to clone)
 
 ```bash
