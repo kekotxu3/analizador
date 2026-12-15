@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "src"))
 from analizador import cloud, export, scanner  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mock_pcloud import MockPCloudServer, PASSWORD, USER  # noqa: E402
+from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, USER  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
 from analizador.ui import Tui, auto_range, graph_lines, histogram, quality_from_signal  # noqa: E402
@@ -477,12 +477,29 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(self.server.login_params.get("username"), USER)
 
     def test_login_by_plain_password_over_https(self):
-        # Primer intento: username + password por HTTPS (userinfo, método
-        # recomendado por pCloud para SSL).
-        client = cloud.PCloud()
-        client.login(USER, PASSWORD)
+        # Fallback: username + password por HTTPS (userinfo) cuando el digest
+        # es rechazado (pCloud acepta ambas vías).
+        original_digest = cloud.password_digest
+        cloud.password_digest = lambda *args: "digest-falso"
+        try:
+            client = cloud.PCloud()
+            client.login(USER, PASSWORD)
+        finally:
+            cloud.password_digest = original_digest
         self.assertEqual(self.server.login_params.get("username"), USER)
         self.assertEqual(self.server.login_params.get("password"), PASSWORD)
+
+    def test_login_first_attempt_uses_official_digest(self):
+        # Regresión: el primer intento debe ser el del SDK oficial de pCloud
+        # (userinfo con digest + passworddigest) y NO debe enviar la contraseña
+        # en claro.
+        client = cloud.PCloud()
+        client.login(USER, PASSWORD)
+        first = self.server.login_attempts[0]
+        self.assertEqual(first.get("username"), USER)
+        self.assertEqual(first.get("digest"), "deadbeefdigest")
+        self.assertIn("passworddigest", first)
+        self.assertNotIn("password", first)
 
     def test_login_by_official_digest_formula(self):
         # Segundo intento: passworddigest = sha1(password + sha1(username_minusculas) + digest)
@@ -521,6 +538,14 @@ class TestCloud(unittest.TestCase):
     def test_login_bad_password(self):
         with self.assertRaises(cloud.PCloudError):
             cloud.PCloud().login(USER, "incorrecta")
+
+    def test_login_password_with_non_ascii(self):
+        # Regresión: una contraseña con ñ/acentos debe llegar intacta a la API
+        # (antes el formulario TUI la corrompía con getch() byte a byte).
+        client = cloud.PCloud()
+        data = client.login(USER, PASSWORD_N)
+        self.assertEqual(data["auth"], "TOKEN123")
+        self.assertEqual(self.server.login_attempts[-1].get("password"), PASSWORD_N)
 
     def test_config_roundtrip_and_permissions(self):
         cloud.save_config({"user": USER, "auth": "TOKEN123", "api": self.server.url})

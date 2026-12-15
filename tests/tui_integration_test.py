@@ -23,7 +23,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mock_pcloud import MockPCloudServer, PASSWORD, USER  # noqa: E402
+from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, USER  # noqa: E402
 COLS, ROWS = 80, 24
 WORKDIR = tempfile.mkdtemp(prefix="analizador_tui_")
 
@@ -192,6 +192,28 @@ class TestTuiIntegration(unittest.TestCase):
             self.assertTrue(any(name.endswith(".jsonl") for name in uploaded), uploaded)
             self.assertTrue(any(name.endswith("_resumen.json") for name in uploaded), uploaded)
 
+    def test_cloud_login_non_ascii_password(self):
+        # Regresión: con getch() el formulario partía la ñ en bytes (mojibake)
+        # y pCloud rechazaba el login con credenciales correctas.
+        with MockPCloudServer() as server:
+            env = {
+                "ANALIZADOR_PCLOUD_API": server.url,
+                "ANALIZADOR_CONFIG_DIR": os.path.join(WORKDIR, "cfg_n"),
+                "LANG": "C.UTF-8",
+                "LC_ALL": "C.UTF-8",
+            }
+            keys = [
+                ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
+                ("formulario nube", b"n", "NUBE \u00b7 PCLOUD"),
+                ("email", USER.encode(), None),
+                ("campo contrase\u00f1a", b"\r", None),
+                ("contrase\u00f1a con \u00f1", PASSWORD_N.encode(), None),
+                ("entrar", b"\r", "Nube configurada: " + USER),
+            ]
+            frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
+            self.assertEqual(exit_code, 0)
+            self.assertIn("Nube configurada: " + USER, frames["entrar"])
+            self.assertEqual(server.login_attempts[-1].get("password"), PASSWORD_N)
 
 
 if __name__ == "__main__":

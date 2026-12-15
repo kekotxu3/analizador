@@ -9,6 +9,7 @@ from urllib.parse import parse_qs, urlparse
 
 USER = "test@example.com"
 PASSWORD = "secreta"
+PASSWORD_N = "secretañ"
 DIGEST = "deadbeefdigest"
 TOKEN = "TOKEN123"
 
@@ -16,6 +17,18 @@ TOKEN = "TOKEN123"
 def _expected_passworddigest():
     username_sha1 = hashlib.sha1(USER.lower().encode("utf-8")).hexdigest()
     return hashlib.sha1((PASSWORD + username_sha1 + DIGEST).encode("utf-8")).hexdigest()
+
+
+def _plain_ok(params, password):
+    return params.get("username") == USER and params.get("password") == password
+
+
+def _digest_ok(params):
+    return (
+        params.get("username") == USER
+        and params.get("digest") == DIGEST
+        and params.get("passworddigest") == _expected_passworddigest()
+    )
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -39,9 +52,12 @@ class _Handler(BaseHTTPRequestHandler):
         elif url.path == "/userinfo":
             if mock is not None and params.get("username"):
                 mock.login_params = params
+                mock.login_attempts.append(dict(params))
             if (
                 params.get("auth") == TOKEN
-                or (params.get("username") == USER and params.get("password") == PASSWORD)
+                or _plain_ok(params, PASSWORD)
+                or _plain_ok(params, PASSWORD_N)
+                or _digest_ok(params)
             ):
                 self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
             else:
@@ -49,10 +65,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif url.path == "/login":
             if mock is not None and params.get("username"):
                 mock.login_params = params
-            if (
-                params.get("username") == USER
-                and params.get("passworddigest") == _expected_passworddigest()
-            ):
+                mock.login_attempts.append(dict(params))
+            if _digest_ok(params):
                 self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
             else:
                 self._reply({"result": 2000, "error": "Log in failed."})
@@ -77,6 +91,7 @@ class MockPCloudServer:
         self.uploads = []
         self.bodies = []
         self.login_params = None
+        self.login_attempts = []
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         self.httpd.mock = self
         self.port = self.httpd.server_address[1]

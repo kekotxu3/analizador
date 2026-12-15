@@ -242,6 +242,7 @@ class Tui:
         max_y, max_x = screen.getmaxyx()
         height, width = 9, min(62, max_x - 2)
         window = curses.newwin(height, width, max(0, (max_y - height) // 2), max(0, (max_x - width) // 2))
+        window.keypad(True)
         labels = ["Email      : ", "Contraseña : "]
         fields = ["", ""]
         focus = 0
@@ -259,24 +260,40 @@ class Tui:
                     window.addstr(4 + index, 2 + len(label), shown + "_", attr)
                 window.addstr(7, 2, "Intro: aceptar · Tab: cambiar campo · Esc: cancelar")
                 window.refresh()
-                key = window.getch()
-                if key in (27,):  # Esc
-                    self.message = "Configuración de la nube cancelada"
-                    return
-                if key in (9, curses.KEY_DOWN, curses.KEY_UP):
-                    focus = (focus + 1) % len(fields)
-                    continue
-                if key in (10, 13, curses.KEY_ENTER):
-                    if focus < len(fields) - 1:
-                        focus += 1
+                # get_wch devuelve el carácter Unicode completo (str); con getch()
+                # una contraseña con ñ/acentos llegaba partida en bytes (mojibake)
+                # y pCloud rechazaba el login con credenciales correctas.
+                ch = window.get_wch()
+                if isinstance(ch, str):
+                    if ch == "\x1b":
+                        self.message = "Configuración de la nube cancelada"
+                        return
+                    if ch in ("\n", "\r"):
+                        if focus < len(fields) - 1:
+                            focus += 1
+                            continue
+                        break
+                    if ch == "\t":
+                        focus = (focus + 1) % len(fields)
                         continue
-                    break
-                if key in (curses.KEY_BACKSPACE, 8, 127, 263):
-                    fields[focus] = fields[focus][:-1]
-                    continue
-                if 32 <= key < 256:
-                    if len(fields[focus]) < 60:
-                        fields[focus] += chr(key)
+                    if ch in ("\x7f", "\b"):
+                        fields[focus] = fields[focus][:-1]
+                        continue
+                    if ch >= " " and len(fields[focus]) < 60:
+                        fields[focus] += ch
+                else:
+                    if ch in (curses.KEY_DOWN, curses.KEY_UP, 9):
+                        focus = (focus + 1) % len(fields)
+                    elif ch in (10, 13, curses.KEY_ENTER):
+                        if focus < len(fields) - 1:
+                            focus += 1
+                        else:
+                            break
+                    elif ch in (curses.KEY_BACKSPACE, 8, 127, 263):
+                        fields[focus] = fields[focus][:-1]
+                    elif ch == 27:
+                        self.message = "Configuración de la nube cancelada"
+                        return
         finally:
             screen.nodelay(True)
         email, password = fields[0].strip(), fields[1]
@@ -288,7 +305,7 @@ class Tui:
             data = client.login(email, password)
         except cloud.PCloudError as error:
             if error.code == 2000:
-                self.message = "pCloud rechazó el login: revisa el email y la contraseña"
+                self.message = f"pCloud rechazó el login ({client.api}): revisa email/contraseña"
             elif error.code == 4000:
                 self.message = "Demasiados intentos: espera unos minutos y prueba otra vez"
             else:

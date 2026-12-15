@@ -136,7 +136,19 @@ class PCloud:
 
     def _login_attempt(self, user, password):
         digest = self._call("getdigest")["digest"]
+        # Orden igual al SDK oficial de pCloud (tomgross/pcloud): userinfo con
+        # digest + passworddigest es su método de login por defecto; después se
+        # prueba la contraseña plana por HTTPS (userinfo) y el endpoint login.
         variants = (
+            (
+                "userinfo",
+                {
+                    "username": user,
+                    "digest": digest,
+                    "passworddigest": password_digest(user, password, digest),
+                    "getauth": 1,
+                },
+            ),
             ("userinfo", {"username": user, "password": password, "getauth": 1}),
             (
                 "login",
