@@ -470,6 +470,12 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(data["auth"], "TOKEN123")
         self.assertEqual(client.auth, "TOKEN123")
 
+    def test_login_sends_username_parameter(self):
+        # Regresión: la API de pCloud exige el parámetro "username" (error 1153
+        # con "user": Please provide 'username').
+        cloud.PCloud().login(USER, PASSWORD)
+        self.assertEqual(self.server.login_params.get("username"), USER)
+
     def test_login_bad_password(self):
         with self.assertRaises(cloud.PCloudError):
             cloud.PCloud().login(USER, "incorrecta")

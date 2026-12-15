@@ -11,7 +11,7 @@ self-contained schema: an AI can read it without extra context.
 {
   "meta": {
     "tool": "analizador",
-    "version": "0.3.0",
+    "version": "0.3.1",
     "mode": "live",
     "timestamp_utc": "...",
     "timestamp_local": "...",

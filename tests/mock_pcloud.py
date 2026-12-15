@@ -35,7 +35,9 @@ class _Handler(BaseHTTPRequestHandler):
         if url.path == "/getdigest":
             self._reply({"result": 0, "digest": DIGEST})
         elif url.path == "/login":
-            if params.get("user") == USER and params.get("password") == _expected_password():
+            if self.server.mock is not None:
+                self.server.mock.login_params = params
+            if params.get("username") == USER and params.get("password") == _expected_password():
                 self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
             else:
                 self._reply({"result": 1000, "error": "Invalid email or password."})
@@ -64,6 +66,7 @@ class MockPCloudServer:
     def __init__(self):
         self.uploads = []
         self.bodies = []
+        self.login_params = None
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         self.httpd.mock = self
         self.port = self.httpd.server_address[1]

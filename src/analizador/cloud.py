@@ -118,7 +118,10 @@ class PCloud:
             try:
                 digest = self._call("getdigest")["digest"]
                 hashed = hashlib.sha1((password + digest).encode("utf-8")).hexdigest()
-                data = self._call("login", {"user": user, "password": hashed, "getauth": 1})
+                data = self._call(
+                    "login",
+                    {"username": user, "user": user, "password": hashed, "getauth": 1},
+                )
                 self.auth = data["auth"]
                 return data
             except PCloudError as error:
