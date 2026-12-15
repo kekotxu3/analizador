@@ -1,0 +1,40 @@
+Package: analizador
+Version: 0.3.4
+Section: net
+Priority: optional
+Architecture: all
+Depends: python3 (>= 3.9)
+Recommends: iw, wireless-tools
+Installed-Size: 140
+Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
+Homepage: https://github.com/kekotxu3/analizador
+Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
+ Analizador de redes WiFi para terminal (Raspbian/Debian): escaneo en vivo,
+ grafico de senal dBm, pestañas, grabación periódica y exportación en formato
+ legible (TXT) y para IA (JSON/JSONL). Subida opcional a pCloud.
+Filename: ./analizador_0.3.4_all.deb
+Size: 21916
+MD5Sum: 43266634a015e317e72340d41e01ff83
+SHA1: 14372a782b6cc1991a124479c0715977b8f1443c
+SHA256: 3cf4d99465626addbae7b2be89857b6cce6bfe0ceaa9569ff61dee02ec6b4a4f
+
+Package: analizador
+Version: 0.3.4
+Section: net
+Priority: optional
+Architecture: all
+Depends: python3 (>= 3.9)
+Recommends: iw, wireless-tools
+Installed-Size: 140
+Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
+Homepage: https://github.com/kekotxu3/analizador
+Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
+ Analizador de redes WiFi para terminal (Raspbian/Debian): escaneo en vivo,
+ grafico de senal dBm, pestañas, grabación periódica y exportación en formato
+ legible (TXT) y para IA (JSON/JSONL). Subida opcional a pCloud.
+Filename: ./analizador.deb
+Size: 21916
+MD5Sum: 43266634a015e317e72340d41e01ff83
+SHA1: 14372a782b6cc1991a124479c0715977b8f1443c
+SHA256: 3cf4d99465626addbae7b2be89857b6cce6bfe0ceaa9569ff61dee02ec6b4a4f
+
