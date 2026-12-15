@@ -39,6 +39,8 @@ network scanning runs in the background every 10 s so the UI never freezes.
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence and duration |
 | `b` | In EXPORT: start / stop recording |
+| `n` | In EXPORT: sign in to the pCloud cloud |
+| `m` | In EXPORT: upload analyses to the cloud now |
 | `q` | Quit |
 
 The screen is designed to fit 80×24 (default SSH terminal on Raspberry Pi OS
@@ -65,6 +67,20 @@ Lite) and uses plain characters.
 | `analizador --every 5` | Sample cadence while recording (default 5 s) |
 | `analizador --dest both` | Recording destination: `humano`, `ia` or `ambos` |
 | `analizador --prefix night` | Prefix for recording files |
+
+## Cloud: keep your analyses in pCloud (free)
+
+Files are saved in the directory where you launch the program. With a free
+pCloud account (10 GB) they can also be uploaded automatically:
+
+- **Sign in**: tab `4` (EXPORT), key `n`; email + password from pcloud.com.
+  The session (token only) is stored in `~/.config/analizador/nube.json` with
+  mode 600; the password is never written to disk.
+- **Automatic**: when a recording stops (with `b`, with `q` or when the
+  duration is reached) the `.jsonl`, `.txt` and `_resumen.json` files are
+  uploaded to your pCloud.
+- **Manual**: key `m` in EXPORT, or `analizador --upload file...` from the
+  terminal.
 
 ## Data sources
 

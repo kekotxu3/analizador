@@ -11,7 +11,10 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from analizador import export, scanner  # noqa: E402
+from analizador import cloud, export, scanner  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mock_pcloud import MockPCloudServer, PASSWORD, USER  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
 from analizador.ui import Tui, auto_range, graph_lines, histogram, quality_from_signal  # noqa: E402
@@ -431,6 +434,96 @@ class TestCli(unittest.TestCase):
             self.assertTrue(any(f.endswith(".jsonl") for f in files), files)
             self.assertTrue(any(f.endswith(".txt") for f in files), files)
             self.assertTrue(any(f.endswith("_resumen.json") for f in files), files)
+
+
+
+class TestCloud(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = MockPCloudServer()
+        cls.server.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.httpd.shutdown()
+        cls.server.httpd.server_close()
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="nube_test_")
+        self._old = {key: os.environ.get(key) for key in ("ANALIZADOR_CONFIG_DIR", "ANALIZADOR_PCLOUD_API")}
+        os.environ["ANALIZADOR_CONFIG_DIR"] = os.path.join(self.tmp, "cfg")
+        os.environ["ANALIZADOR_PCLOUD_API"] = self.server.url
+
+    def tearDown(self):
+        for key, value in self._old.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+        import shutil
+
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_login_ok_returns_token(self):
+        client = cloud.PCloud()
+        data = client.login(USER, PASSWORD)
+        self.assertEqual(data["auth"], "TOKEN123")
+        self.assertEqual(client.auth, "TOKEN123")
+
+    def test_login_bad_password(self):
+        with self.assertRaises(cloud.PCloudError):
+            cloud.PCloud().login(USER, "incorrecta")
+
+    def test_config_roundtrip_and_permissions(self):
+        cloud.save_config({"user": USER, "auth": "TOKEN123", "api": self.server.url})
+        self.assertEqual(cloud.load_config()["user"], USER)
+        mode = os.stat(cloud.config_path()).st_mode & 0o777
+        self.assertEqual(mode, 0o600)
+
+    def test_upload_with_saved_session(self):
+        cloud.save_config({"user": USER, "auth": "TOKEN123", "api": self.server.url})
+        path = os.path.join(self.tmp, "serie.txt")
+        content = "LINEA-DE-PRUEBA-12345"
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(content)
+        uploaded, errors = cloud.upload_files([path])
+        self.assertEqual(errors, [])
+        self.assertIn("serie.txt", uploaded)
+        self.assertIn(b"LINEA-DE-PRUEBA-12345", self.server.bodies[-1])
+
+    def test_upload_without_session_fails_softly(self):
+        uploaded, errors = cloud.upload_files(["/tmp/loquesea.txt"])
+        self.assertEqual(uploaded, [])
+        self.assertTrue(errors)
+
+    def test_cli_upload(self):
+        import contextlib
+        import io
+
+        cloud.save_config({"user": USER, "auth": "TOKEN123", "api": self.server.url})
+        path = os.path.join(self.tmp, "captura.json")
+        open(path, "w", encoding="utf-8").close()
+        from analizador import cli
+
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            code = cli.main(["--upload", path])
+        self.assertEqual(code, 0)
+        self.assertIn("Subido: captura.json", buffer.getvalue())
+
+    def test_cli_upload_without_session(self):
+        import contextlib
+        import io
+
+        from analizador import cli
+
+        path = os.path.join(self.tmp, "captura.json")
+        open(path, "w", encoding="utf-8").close()
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(buffer):
+            code = cli.main(["--upload", path])
+        self.assertEqual(code, 1)
+        self.assertIn("Nube sin configurar", buffer.getvalue())
 
 
 

@@ -40,6 +40,8 @@ interfaz no se congele.
 | `+` / `-` | Más o menos velocidad de refresco |
 | `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración |
 | `b` | En EXPORTAR: empezar o parar la grabación |
+| `n` | En EXPORTAR: iniciar sesión en la nube pCloud |
+| `m` | En EXPORTAR: subir los análisis a la nube ahora |
 | `q` | Salir |
 
 La pantalla está pensada para caber en 80×24 (terminal por SSH en Raspberry Pi
@@ -66,6 +68,21 @@ OS Lite) y usa solo caracteres ASCII en la consola.
 | `analizador --every 5` | Cadencia de las muestras al grabar (por defecto 5 s) |
 | `analizador --dest ambos` | Destino de la grabación: `humano`, `ia` o `ambos` |
 | `analizador --prefix noche` | Prefijo de los ficheros de grabación |
+
+## Nube: guardar los análisis en pCloud (gratis)
+
+Los ficheros se guardan en el directorio desde el que lanzas el programa.
+Además, con una cuenta gratuita de pCloud (10 GB) se pueden subir solos:
+
+- **Entrar**: pestaña `4` (EXPORTAR), tecla `n`; email + contraseña de
+  pcloud.com. La sesión (solo el token) se guarda en
+  `~/.config/analizador/nube.json` con permisos 600; la contraseña nunca se
+  guarda en disco.
+- **Automático**: al parar una grabación (con `b`, con `q` o al cumplirse la
+  duración) los ficheros `.jsonl`, `.txt` y `_resumen.json` se suben a tu
+  pCloud.
+- **Manual**: tecla `m` en EXPORTAR, o `analizador --upload fichero...`
+  desde la terminal.
 
 ## Origen de los datos
 

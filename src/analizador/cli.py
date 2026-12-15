@@ -25,6 +25,7 @@ def build_parser():
     parser.add_argument("--save-json", metavar="FICHERO", help="Guardar instantánea JSON en FICHERO")
     parser.add_argument("--save", nargs="?", const="", metavar="PREFIJO", help="Guardar TXT y JSON (prefijo opcional de los ficheros)")
     parser.add_argument("--record", type=float, default=None, metavar="SEG", help="Grabar muestras durante SEG segundos (0 = hasta Ctrl+C) sin interfaz")
+    parser.add_argument("--upload", nargs="*", metavar="FICHERO", help="Subir ficheros de análisis a la nube pCloud (sesión configurada desde la interfaz); con --record sube la grabación al terminar")
     parser.add_argument("--every", type=float, default=5.0, metavar="SEG", help="Cadencia de las muestras al grabar (por defecto 5 s)")
     parser.add_argument("--dest", choices=DESTINOS, default="ambos", help="Destino de la grabación: humano, ia o ambos")
     parser.add_argument("--prefix", default=None, metavar="PREFIJO", help="Prefijo de los ficheros de grabación")
@@ -78,7 +79,29 @@ def run_recording(args):
     for destino in ("ia", "humano", "resumen"):
         if paths.get(destino):
             print(f"Guardado ({destino}): {paths[destino]}")
+    if args.upload is not None:
+        files = [
+            paths[key]
+            for key in ("ia", "humano", "resumen")
+            if paths.get(key) and os.path.exists(paths[key])
+        ] or args.upload
+        return upload_files_cli(files)
     return 0
+
+
+def upload_files_cli(files):
+    from . import cloud
+
+    if not cloud.load_config():
+        print("Nube sin configurar: abre la interfaz (analizador), pestaña EXPORTAR "
+              "y pulsa n para entrar con tu cuenta de pCloud.", file=sys.stderr)
+        return 1
+    uploaded, errors = cloud.upload_files(files)
+    for name in uploaded:
+        print(f"Subido: {name}")
+    for error in errors:
+        print(f"Fallo: {error}", file=sys.stderr)
+    return 0 if uploaded and not errors else (0 if uploaded else 1)
 
 
 def run_headless(args, snapshot):
@@ -114,6 +137,11 @@ def main(argv=None):
     if args.save is not None or args.save_txt or args.save_json:
         if not args.save and not args.save_txt and not args.save_json:
             args.save = ""
+
+    if args.upload is not None and args.record is None:
+        if not args.upload:
+            parser.error("--upload necesita al menos un fichero (o úsalo junto a --record)")
+        return upload_files_cli(args.upload)
 
     if args.record is not None:
         return run_recording(args)

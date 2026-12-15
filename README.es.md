@@ -79,6 +79,8 @@ analizador        # interfaz visual estilo wavemon (esto es todo lo que necesita
 | `+` / `-` | Más o menos velocidad de refresco |
 | `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración de la grabación |
 | `b` | En EXPORTAR: empezar o parar la grabación |
+| `n` | En EXPORTAR: iniciar sesión en la nube pCloud (gratis) |
+| `m` | En EXPORTAR: subir los análisis a la nube ahora |
 | `q` | Salir |
 
 Si prefieres no usar la interfaz, también existen `--txt`, `--json`,
@@ -118,6 +120,31 @@ actual) tienes dos caminos:
 sudo analizador --record 300 --every 5 --dest ambos
 sudo analizador --record 0 --every 10 --dest ia --prefix noche   # hasta Ctrl+C
 ```
+
+## Subir los análisis a la nube (pCloud, gratis)
+
+Los análisis se guardan en el directorio desde el que lanzas el programa
+(`analizador_*.txt/json` y `analizador_serie_*`). Para tenerlos además en la
+nube sin hacer nada:
+
+1. Crea una cuenta gratuita en [pcloud.com](https://www.pcloud.com) (10 GB gratis).
+2. Abre `sudo analizador`, ve a la pestaña `4` (EXPORTAR) y pulsa `n`.
+3. Escribe tu email y contraseña y dale a Intro: si el login es correcto, el
+   programa guarda la sesión (solo el token, nunca la contraseña, en
+   `~/.config/analizador/nube.json` con permisos 600).
+4. A partir de ahí, **cada grabación se sube sola** a tu pCloud al terminar
+   (también si sales con `q` a mitad). La tecla `m` sube cuando quieras los
+   ficheros más recientes, y en la terminal:
+
+```bash
+sudo analizador --upload analizador_serie_20250101_130000.txt
+sudo analizador --record 600 --every 5 --upload   # graba y sube al terminar
+```
+
+¿Por qué pCloud y no MEGA? La API oficial de pCloud permite iniciar sesión
+con usuario y contraseña y funciona con la librería estándar de Python (sin
+dependencias externas); la de MEGA exige criptografía propia y sus librerías
+Python están sin mantener.
 
 ## Problemas frecuentes
 

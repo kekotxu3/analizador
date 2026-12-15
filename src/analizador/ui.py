@@ -1,10 +1,13 @@
 """Interfaz de texto (curses) estilo wavemon con pestañas, gráfico y grabación."""
 
 import curses
+import glob
 import math
+import os
 import threading
 import time
 
+from . import cloud
 from .export import default_paths, save_json, save_txt
 from .recorder import RecordingConfig, Recorder
 
@@ -190,12 +193,107 @@ class Tui:
             if stopped:
                 paths = self.recorder.paths
                 self.message = f"Grabación terminada: {paths.get('resumen', paths)}"
+                self.auto_upload_recording(paths)
 
     def save_data(self):
         json_path, txt_path = default_paths()
         save_json(self.snapshot, json_path)
         save_txt(self.snapshot, txt_path)
         self.message = f"Guardado: {json_path} y {txt_path}"
+
+    def _recordable_files(self, paths=None):
+        paths = paths if paths is not None else self.recorder.paths
+        files = [paths[key] for key in ("ia", "humano", "resumen") if paths.get(key)]
+        return [path for path in files if os.path.exists(path)]
+
+    def _recent_files(self):
+        candidates = (
+            glob.glob("analizador_serie_*")
+            + glob.glob("analizador_2*.json")
+            + glob.glob("analizador_2*.txt")
+        )
+        return sorted(set(candidates), key=os.path.getmtime, reverse=True)
+
+    def upload_to_cloud(self, files=None):
+        if not cloud.load_config():
+            self.message = "Nube sin configurar: pulsa n para entrar con tu cuenta"
+            return
+        files = files if files is not None else self._recordable_files() or self._recent_files()
+        if not files:
+            self.message = "No hay ficheros de análisis que subir"
+            return
+        try:
+            uploaded, errors = cloud.upload_files(files)
+        except Exception as error:
+            self.message = f"Error al subir a la nube: {error}"
+            return
+        if uploaded and not errors:
+            self.message = f"Subido a la nube ({len(uploaded)} fichero/s)"
+        elif uploaded:
+            self.message = f"Subido {len(uploaded)}; fallos: {'; '.join(errors)}"
+        else:
+            self.message = f"No se pudo subir: {'; '.join(errors)}"
+
+    def auto_upload_recording(self, paths):
+        if cloud.load_config() and paths:
+            self.upload_to_cloud(self._recordable_files(paths))
+
+    def cloud_login_form(self, screen):
+        max_y, max_x = screen.getmaxyx()
+        height, width = 9, min(62, max_x - 2)
+        window = curses.newwin(height, width, max(0, (max_y - height) // 2), max(0, (max_x - width) // 2))
+        labels = ["Email      : ", "Contraseña : "]
+        fields = ["", ""]
+        focus = 0
+        screen.nodelay(False)
+        try:
+            while True:
+                window.erase()
+                window.border()
+                window.addstr(0, 2, " NUBE · PCLOUD (cuenta gratuita) ", curses.A_BOLD)
+                window.addstr(2, 2, "Email y contraseña de pcloud.com (10 GB gratis)")
+                for index, label in enumerate(labels):
+                    shown = "*" * len(fields[index]) if index == 1 else fields[index]
+                    attr = curses.A_REVERSE if index == focus else curses.A_NORMAL
+                    window.addstr(4 + index, 2, label, curses.A_BOLD)
+                    window.addstr(4 + index, 2 + len(label), shown + "_", attr)
+                window.addstr(7, 2, "Intro: aceptar · Tab: cambiar campo · Esc: cancelar")
+                window.refresh()
+                key = window.getch()
+                if key in (27,):  # Esc
+                    self.message = "Configuración de la nube cancelada"
+                    return
+                if key in (9, curses.KEY_DOWN, curses.KEY_UP):
+                    focus = (focus + 1) % len(fields)
+                    continue
+                if key in (10, 13, curses.KEY_ENTER):
+                    if focus < len(fields) - 1:
+                        focus += 1
+                        continue
+                    break
+                if key in (curses.KEY_BACKSPACE, 8, 127, 263):
+                    fields[focus] = fields[focus][:-1]
+                    continue
+                if 32 <= key < 256:
+                    if len(fields[focus]) < 60:
+                        fields[focus] += chr(key)
+        finally:
+            screen.nodelay(True)
+        email, password = fields[0].strip(), fields[1]
+        if not email or not password:
+            self.message = "Faltan el email o la contraseña"
+            return
+        client = cloud.PCloud()
+        try:
+            data = client.login(email, password)
+        except cloud.PCloudError as error:
+            self.message = f"No se pudo entrar en la nube: {error}"
+            return
+        except OSError as error:
+            self.message = f"Sin conexión con pCloud: {error}"
+            return
+        cloud.save_config({"user": email, "auth": client.auth, "api": client.api})
+        self.message = f"Nube configurada: {email}"
 
     def switch_interface(self):
         if not self.snapshot.interfaces:
@@ -213,6 +311,7 @@ class Tui:
         if self.recorder.active:
             paths = self.recorder.stop()
             self.message = f"Grabación guardada: {paths.get('resumen', paths)}"
+            self.auto_upload_recording(paths)
         self._scan_stop.set()
 
     # ---------- dibujo ----------
@@ -304,7 +403,8 @@ class Tui:
         elif self.tab == 2:
             self.draw_networks(screen, y, max_y, max_x)
         else:
-            self.draw_export(screen, y, max_y, max_x)
+            y = self.draw_export(screen, y, max_y, max_x)
+            self.draw_cloud(screen, y, max_y, max_x)
 
         footer_window.noutrefresh()
         curses.doupdate()
@@ -316,7 +416,7 @@ class Tui:
         elif self.tab == 2:
             base = "cursores scroll redes · 1-4/Tab pantalla · h ayuda · q salir"
         elif self.tab == 3:
-            base = "d destino · c cadencia · u duración · b grabar/parar · q salir"
+            base = "d destino · c cadencia · u duración · b grabar · n nube · m subir · q salir"
         if self.recorder.active:
             base = f"● GRABANDO ({self.recorder.config.destino}) · " + base
         if self.message:
@@ -388,7 +488,23 @@ class Tui:
         if self.recorder.paths.get("resumen"):
             last.append(f"Resumen     : {self.recorder.paths['resumen']}")
         if last:
-            self.panel(screen, y, "ÚLTIMA GRABACIÓN", last)
+            y = self.panel(screen, y, "ÚLTIMA GRABACIÓN", last)
+        return y
+
+    def draw_cloud(self, screen, y, max_y, max_x):
+        config = cloud.load_config()
+        if config:
+            lines = [
+                f"Cuenta     : {config['user']}   (n para volver a entrar)",
+                "Al parar una grabación se sube sola a la nube · m para subir ahora",
+            ]
+        else:
+            lines = [
+                "Sin cuenta configurada (n para entrar con tu email y contraseña)",
+                "Al configurarla, cada grabación se sube sola al terminar (m = subir ahora)",
+            ]
+        if max_y - y - 1 >= 3:
+            self.panel(screen, y, "NUBE (pCloud · 10 GB gratis)", lines)
 
     def show_help(self, screen):
         max_y, max_x = screen.getmaxyx()
@@ -401,6 +517,8 @@ class Tui:
             "+ / -        más o menos refresco de pantalla",
             "d / c / u    (en EXPORTAR) destino, cadencia y duración",
             "b            (en EXPORTAR) empezar o parar la grabación",
+            "n            (en EXPORTAR) entrar en la nube pCloud",
+            "m            (en EXPORTAR) subir los análisis a la nube ahora",
             "h            abrir o cerrar esta ayuda",
             "q            salir",
         ]
@@ -507,6 +625,12 @@ class Tui:
                         if key in (ord("b"), ord("B")):
                             action = "toggle_record"
                             break
+                        if key in (ord("n"), ord("N")):
+                            action = "cloud_login"
+                            break
+                        if key in (ord("m"), ord("M")):
+                            action = "upload"
+                            break
                     curses.napms(50)
                     waited += 50
                 if action == "save":
@@ -515,10 +639,15 @@ class Tui:
                     self.switch_interface()
                 elif action == "help":
                     self.show_help(screen)
+                elif action == "cloud_login":
+                    self.cloud_login_form(screen)
+                elif action == "upload":
+                    self.upload_to_cloud()
                 elif action == "toggle_record":
                     if self.recorder.active:
                         paths = self.recorder.stop()
                         self.message = f"Grabación terminada: {paths.get('resumen', paths)}"
+                        self.auto_upload_recording(paths)
                     else:
                         self.recorder.start()
                         self.recorder.record(self.snapshot)

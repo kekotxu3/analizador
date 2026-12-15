@@ -22,6 +22,8 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mock_pcloud import MockPCloudServer, PASSWORD, USER  # noqa: E402
 COLS, ROWS = 80, 24
 WORKDIR = tempfile.mkdtemp(prefix="analizador_tui_")
 
@@ -51,11 +53,13 @@ class TestTuiIntegration(unittest.TestCase):
 
         shutil.rmtree(WORKDIR, ignore_errors=True)
 
-    def run_tui_scenario(self, signal_dbm, keys):
+    def run_tui_scenario(self, signal_dbm, keys, extra_env=None):
         pid, fd = pty.fork()
         if pid == 0:
             os.environ["PYTHONPATH"] = SRC
             os.environ["TERM"] = "xterm-256color"
+            for key, value in (extra_env or {}).items():
+                os.environ[key] = value
             os.execv(
                 sys.executable,
                 [sys.executable, "-c", CHILD_CODE, str(signal_dbm)],
@@ -163,6 +167,31 @@ class TestTuiIntegration(unittest.TestCase):
         ]
         frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
         self.assertEqual(exit_code, 0)
+
+    def test_cloud_login_and_auto_upload(self):
+        with MockPCloudServer() as server:
+            env = {
+                "ANALIZADOR_PCLOUD_API": server.url,
+                "ANALIZADOR_CONFIG_DIR": os.path.join(WORKDIR, "cfg"),
+            }
+            keys = [
+                ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
+                ("formulario nube", b"n", "NUBE \u00b7 PCLOUD"),
+                ("email", USER.encode(), None),
+                ("campo contrase\u00f1a", b"\r", None),
+                ("contrase\u00f1a", PASSWORD.encode(), None),
+                ("entrar", b"\r", "Nube configurada: " + USER),
+                ("grabar", b"b", "GRABANDO"),
+                ("parar y subir", b"b", "Subido a la nube"),
+            ]
+            frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
+            self.assertEqual(exit_code, 0)
+            config = json.load(open(os.path.join(WORKDIR, "cfg", "nube.json"), encoding="utf-8"))
+            self.assertEqual(config["user"], USER)
+            uploaded = [name.decode() for name in server.uploads]
+            self.assertTrue(any(name.endswith(".jsonl") for name in uploaded), uploaded)
+            self.assertTrue(any(name.endswith("_resumen.json") for name in uploaded), uploaded)
+
 
 
 if __name__ == "__main__":

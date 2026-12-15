@@ -1,0 +1,82 @@
+"""Servidor HTTP que imita la API de pCloud para los tests (solo localhost)."""
+
+import hashlib
+import json
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+USER = "test@example.com"
+PASSWORD = "secreta"
+DIGEST = "deadbeefdigest"
+TOKEN = "TOKEN123"
+
+
+def _expected_password():
+    return hashlib.sha1((PASSWORD + DIGEST).encode("utf-8")).hexdigest()
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def _reply(self, data):
+        body = json.dumps(data).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        params = {key: values[0] for key, values in parse_qs(url.query).items()}
+        if url.path == "/getdigest":
+            self._reply({"result": 0, "digest": DIGEST})
+        elif url.path == "/login":
+            if params.get("user") == USER and params.get("password") == _expected_password():
+                self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
+            else:
+                self._reply({"result": 1000, "error": "Invalid email or password."})
+        elif url.path == "/userinfo":
+            if params.get("auth") == TOKEN:
+                self._reply({"result": 0, "user": {"email": USER}})
+            else:
+                self._reply({"result": 2000, "error": "Log in required."})
+        else:
+            self._reply({"result": 1000, "error": "unknown method"})
+
+    def do_POST(self):
+        url = urlparse(self.path)
+        length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(length)
+        if url.path == "/uploadfile":
+            names = re.findall(rb'filename="([^"]+)"', body)
+            self.server.mock.uploads.extend(names)
+            self.server.mock.bodies.append(body)
+            self._reply({"result": 0, "metadata": [{"name": name.decode()} for name in names]})
+        else:
+            self._reply({"result": 1000, "error": "unknown method"})
+
+
+class MockPCloudServer:
+    def __init__(self):
+        self.uploads = []
+        self.bodies = []
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        self.httpd.mock = self
+        self.port = self.httpd.server_address[1]
+        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+
+    @property
+    def url(self):
+        return f"http://127.0.0.1:{self.port}"
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *args):
+        self.httpd.shutdown()
+        self.httpd.server_close()

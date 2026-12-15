@@ -68,6 +68,8 @@ analizador        # full TUI — this is all you need
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence, duration |
 | `b` | In EXPORT: start / stop recording |
+| `n` | In EXPORT: sign in to pCloud cloud (free) |
+| `m` | In EXPORT: upload analyses to the cloud now |
 | `q` | Quit |
 
 Fits an 80×24 terminal (default SSH size on Raspberry Pi OS Lite).
@@ -92,6 +94,30 @@ sudo analizador --record 0 --every 10 --dest ia --prefix night   # until Ctrl+C
 ### One-shot exports without the UI
 
 `--txt`, `--json`, `--save prefix`, `--save-txt f.txt`, `--save-json f.json`, `--list-interfaces`, `--demo` (fake data, no hardware needed).
+
+## Cloud upload (pCloud, free)
+
+Analyses are saved in the directory where you launch the program
+(`analizador_*.txt/json` and `analizador_serie_*`). To also keep them in the
+cloud, hands-free:
+
+1. Create a free account at [pcloud.com](https://www.pcloud.com) (10 GB free).
+2. Run `sudo analizador`, go to tab `4` (EXPORT) and press `n`.
+3. Type your email and password and hit Enter: on success the session is saved
+   (only the token, never the password, in `~/.config/analizador/nube.json`
+   with mode 600).
+4. From then on, **every recording uploads itself** to your pCloud when it
+   stops (also if you quit with `q` mid-recording). The `m` key uploads the
+   latest files on demand, and from the terminal:
+
+```bash
+sudo analizador --upload analizador_serie_20250101_130000.txt
+sudo analizador --record 600 --every 5 --upload   # record and upload when done
+```
+
+Why pCloud and not MEGA? pCloud's official API supports username+password
+login and works with the Python standard library (zero dependencies); MEGA
+requires its own cryptography and its Python libraries are unmaintained.
 
 ## Where the data comes from
 
