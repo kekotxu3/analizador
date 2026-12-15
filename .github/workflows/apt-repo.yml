@@ -7,47 +7,66 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag de la release (ej. v0.3.5)"
+        description: "Tag de la release (ej. v0.3.6)"
         required: true
-        default: "v0.3.5"
+        default: "v0.3.6"
 
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: apt-repo
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  apt:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
       - name: Construir paquete .deb
         run: ./scripts/build_deb.sh
-      - name: Montar sitio del repositorio APT
+      - name: Publicar repositorio APT en la rama gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)"
-          mkdir -p site/apt
-          cp "build/analizador_${VERSION}_all.deb" site/apt/
-          cp build/analizador.deb site/apt/
-          ./scripts/build_apt_repo.sh site/apt
-          cp apt-repo/index.html site/index.html
-      - name: Activar GitHub Pages si no lo está
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Subir artefacto
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-      - name: Publicar
-        id: deployment
-        uses: actions/deploy-pages@v4
+          URL="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          rm -rf /tmp/pages
+          if git ls-remote --exit-code --heads "$URL" gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "$URL" /tmp/pages
+          else
+            git init -q -b gh-pages /tmp/pages
+            git -C /tmp/pages remote add origin "$URL"
+          fi
+          cd /tmp/pages
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          rm -rf apt index.html
+          mkdir -p apt
+          cp "$GITHUB_WORKSPACE/build/analizador_${VERSION}_all.deb" apt/
+          cp "$GITHUB_WORKSPACE/build/analizador.deb" apt/
+          "$GITHUB_WORKSPACE/scripts/build_apt_repo.sh" apt
+          cp "$GITHUB_WORKSPACE/apt-repo/index.html" index.html
+          touch .nojekyll
+          git add -A
+          git commit -qm "Repo APT: analizador ${TAG}" --allow-empty
+          git push -q -u origin gh-pages
+          echo "gh-pages actualizado con analizador ${VERSION}"
+      - name: Activar GitHub Pages (una vez) apuntando a gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if gh api repos/${REPO}/pages > /dev/null 2>&1; then
+            echo "GitHub Pages ya está activado"
+          else
+            gh api -X POST repos/${REPO}/pages \
+              -f 'source[branch]=gh-pages' -f 'source[path]=/' && \
+              echo "GitHub Pages activado" || \
+              echo "AVISO: no se pudo activar Pages automáticamente"
+          fi
