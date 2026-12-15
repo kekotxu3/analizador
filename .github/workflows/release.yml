@@ -1,0 +1,36 @@
+name: Release .deb
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag de la release (ej. v0.3.3)"
+        required: true
+        default: "v0.3.3"
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Construir paquete .deb
+        run: ./scripts/build_deb.sh
+      - name: Publicar en GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" \
+              --title "analizador $TAG" \
+              --notes "Paquete .deb para Raspbian/Debian. Instalación: sudo apt install ./analizador.deb — más info en el README."
+          gh release upload "$TAG" build/analizador.deb --clobber
+          echo "Release $TAG actualizada con build/analizador.deb"
