@@ -213,6 +213,33 @@ sudo pip3 install --break-system-packages analizador
 Nota: el instalador es el único que hace todo solo (instala `python3-pip`,
 `iw` y `wireless-tools` si faltan).
 
+### `apt upgrade` no actualiza analizador
+
+Ejecuta este diagnóstico; casi siempre es una de estas causas:
+
+```bash
+analizador --version                 # lo que se ejecuta de verdad
+dpkg -l analizador | tail -1         # versión instalada por apt
+apt policy analizador                # versión candidata del repo
+which analizador                     # /usr/bin = apt, /usr/local/bin = pip
+```
+
+- **¿Lo instalaste antes con pip3?** Entonces apt no lo gestiona y la copia
+  de pip en `/usr/local/bin` tapa la de apt. Quítala y deja que apt se
+  encargue a partir de ahora:
+
+```bash
+sudo pip3 uninstall -y analizador 2>/dev/null || \
+  sudo pip3 uninstall -y --break-system-packages analizador
+sudo apt update && sudo apt install analizador
+```
+
+- **¿La versión nueva se publicó hace pocos minutos?** GitHub Pages guarda
+  caché hasta 10 minutos; espera un poco y repite `sudo apt update`.
+- **¿No tienes el repo añadido?** Comprueba
+  `cat /etc/apt/sources.list.d/analizador.list` — debe contener exactamente:
+  `deb [trusted=yes] https://kekotxu3.github.io/analizador/apt ./`
+
 ### No se detectan redes del entorno
 
 El escaneo (`iw scan`) necesita root: ejecuta `sudo analizador`.

@@ -188,6 +188,33 @@ pipx install analizador
 sudo pip3 install --break-system-packages analizador
 ```
 
+### `apt upgrade` does not update analizador
+
+Run the diagnostic below; the cause is usually one of these:
+
+```bash
+analizador --version                 # what is actually running
+dpkg -l analizador | tail -1         # version installed by apt
+apt policy analizador                # candidate version from the repo
+which analizador                     # /usr/bin = apt, /usr/local/bin = pip
+```
+
+- **Installed with pip3 earlier?** Then apt does not manage it and the pip
+  copy in `/usr/local/bin` shadows the apt one. Remove it and let apt handle
+  the program from now on:
+
+```bash
+sudo pip3 uninstall -y analizador 2>/dev/null || \
+  sudo pip3 uninstall -y --break-system-packages analizador
+sudo apt update && sudo apt install analizador
+```
+
+- **New release published minutes ago?** GitHub Pages caches files for up to
+  10 minutes; wait a bit and run `sudo apt update` again.
+- **Repo not added?** Check `cat /etc/apt/sources.list.d/analizador.list` —
+  it must contain exactly:
+  `deb [trusted=yes] https://kekotxu3.github.io/analizador/apt ./`
+
 ### No nearby networks shown
 
 Scanning (`iw scan`) needs root: run `sudo analizador`.
