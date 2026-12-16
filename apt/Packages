@@ -1,11 +1,11 @@
 Package: analizador
-Version: 0.4.1
+Version: 0.5.0
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 160
+Installed-Size: 168
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
@@ -14,19 +14,19 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
  (Koofr, Yandex, pCloud o Nextcloud).
 Filename: ./analizador.deb
-Size: 27380
-MD5Sum: ad57d2b026b8dbb832bbdaaccf517478
-SHA1: a62d448a3953c9888ea125e17bb14a5444fd7252
-SHA256: 73a915f32b4c35724fd8ff2be44ee37a26f8532fb45cc9736366843acf27ef47
+Size: 27846
+MD5Sum: 0bc4da69008f96b527c994e8453126c7
+SHA1: d991b6ff942ce56d9b785597b30952ec7249f4d0
+SHA256: f4e61a87284d1cd93d91754fbe907417138a799cde9b4bf552c3508769bce3fd
 
 Package: analizador
-Version: 0.4.1
+Version: 0.5.0
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 160
+Installed-Size: 168
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
@@ -34,9 +34,9 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
  (Koofr, Yandex, pCloud o Nextcloud).
-Filename: ./analizador_0.4.1_all.deb
-Size: 27380
-MD5Sum: ad57d2b026b8dbb832bbdaaccf517478
-SHA1: a62d448a3953c9888ea125e17bb14a5444fd7252
-SHA256: 73a915f32b4c35724fd8ff2be44ee37a26f8532fb45cc9736366843acf27ef47
+Filename: ./analizador_0.5.0_all.deb
+Size: 27846
+MD5Sum: 0bc4da69008f96b527c994e8453126c7
+SHA1: d991b6ff942ce56d9b785597b30952ec7249f4d0
+SHA256: f4e61a87284d1cd93d91754fbe907417138a799cde9b4bf552c3508769bce3fd
 

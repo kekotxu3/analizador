@@ -5,19 +5,19 @@ Codename: stable
 Architectures: all
 Components: main
 Description: Repositorio APT del analizador WiFi
-Date: Wed, 16 Dec 2026 11:22:52 +0000
+Date: Wed, 16 Dec 2026 11:43:54 +0000
 MD5Sum:
- 0a27048ac41ff7b27a485ce9d796f7f9             1616 Packages
- 087f8daded4c026be58198258c72d700              597 Packages.gz
- ad57d2b026b8dbb832bbdaaccf517478            27380 analizador.deb
- ad57d2b026b8dbb832bbdaaccf517478            27380 analizador_0.4.1_all.deb
+ 83d3db5d737c1e6c6c82487bba37787d             1616 Packages
+ 3ca72bbb99bc798b6c282199b231e40f              599 Packages.gz
+ 0bc4da69008f96b527c994e8453126c7            27846 analizador.deb
+ 0bc4da69008f96b527c994e8453126c7            27846 analizador_0.5.0_all.deb
 SHA1:
- 8bdb9e8af60061a94e07786a5f53f97153e5eb40             1616 Packages
- 719cdbfd357bac6b956f068d2a48b1460bc9edc2              597 Packages.gz
- a62d448a3953c9888ea125e17bb14a5444fd7252            27380 analizador.deb
- a62d448a3953c9888ea125e17bb14a5444fd7252            27380 analizador_0.4.1_all.deb
+ 7a2fe5612549fccd060a2542f5f6888bbd965ac3             1616 Packages
+ b8339b3f10fef1f07e90ee7f7cd30db6829f1ddf              599 Packages.gz
+ d991b6ff942ce56d9b785597b30952ec7249f4d0            27846 analizador.deb
+ d991b6ff942ce56d9b785597b30952ec7249f4d0            27846 analizador_0.5.0_all.deb
 SHA256:
- 3e655a972f6ee2b9e2250eee796d257b86a1eb83977fc70bf8868fb853c8c636             1616 Packages
- 0e80b875e8d29b93949612a448e7df0b84d59094a6fb7ff26aefd0c95955659b              597 Packages.gz
- 73a915f32b4c35724fd8ff2be44ee37a26f8532fb45cc9736366843acf27ef47            27380 analizador.deb
- 73a915f32b4c35724fd8ff2be44ee37a26f8532fb45cc9736366843acf27ef47            27380 analizador_0.4.1_all.deb
+ 6c865b186753b999f2fba9b74b549693529c1ccc04a4a986fc8898b8aaf30938             1616 Packages
+ 6f9a74dacda381178a72fa248de0c107ae0fbc2faa5996a2529bb406f708cbd0              599 Packages.gz
+ f4e61a87284d1cd93d91754fbe907417138a799cde9b4bf552c3508769bce3fd            27846 analizador.deb
+ f4e61a87284d1cd93d91754fbe907417138a799cde9b4bf552c3508769bce3fd            27846 analizador_0.5.0_all.deb
