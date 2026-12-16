@@ -45,7 +45,7 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  Analizador de redes WiFi para terminal (Raspbian/Debian): escaneo en vivo,
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
- (Koofr, Yandex, pCloud o Nextcloud).
+ (Koofr, gratis, sin tarjeta).
 CONTROL
 
 cat > "$STAGE/usr/share/doc/analizador/README" <<'DOC'

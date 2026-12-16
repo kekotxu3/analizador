@@ -39,7 +39,7 @@ network scanning runs in the background every 10 s so the UI never freezes.
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence and duration |
 | `b` | In EXPORT: start / stop recording |
-| `n` | In EXPORT: choose your cloud (Koofr, Yandex, pCloud or Nextcloud) |
+| `n` | In EXPORT: log in to your Koofr cloud |
 | `m` | In EXPORT: upload analyses to the cloud now |
 | `q` | Quit |
 
@@ -73,13 +73,12 @@ Lite) and uses plain characters.
 Files are saved in the directory where you launch the program. With a free
 cloud account they can also be uploaded automatically:
 
-- **Services**: [Koofr](https://app.koofr.net) (10 GB, recommended),
-  [Yandex Disk](https://disk.yandex.com) (5 GB), pCloud (10 GB) or any
-  Nextcloud server — all via the standard WebDAV protocol (plus the pCloud
-  API). Koofr and Yandex require an **app password** generated in their web
-  settings (Koofr: Preferences > Passwords).
+- **Service**: [Koofr](https://app.koofr.net) (10 GB free, no card) via the
+  standard WebDAV protocol. It requires an **app password** generated in
+  their web settings (Koofr: Preferences > Passwords); that is not your
+  account password.
 - **Sign in**: recommended way from the terminal, with full diagnostics:
-  `analizador --nube-test email@example.com` (asks for the service and the
+  `analizador --nube-test email@example.com` (asks for the Koofr app
   password; on success it saves the credentials). If it fails it prints every
   login attempt (method, URL, HTTP status). Also from the UI: tab `4`
   (EXPORT), key `n`. Credentials are stored in

@@ -23,7 +23,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, USER
+from mock_pcloud import PASSWORD_N  # noqa: E402  (secretañ, para el test de ñ)
 from mock_webdav import MockWebdavServer, PASSWORD as WDAV_PASSWORD, USER as WDAV_USER  # noqa: E402
 COLS, ROWS = 80, 24
 WORKDIR = tempfile.mkdtemp(prefix="analizador_tui_")
@@ -130,7 +130,8 @@ class TestTuiIntegration(unittest.TestCase):
         ]
         frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
         graph_frame = frames["pantalla 2"]
-        self.assertIn("#", graph_frame)
+        self.assertIn("\u2500", graph_frame)  # curva de trazos estilo wavemon
+        self.assertIn("-", graph_frame)      # rejilla
         self.assertIn("-30", graph_frame)
         self.assertIn("muestras", graph_frame)
         self.assertIn("REDES (1-5 de 5)", frames["pantalla 3"])
@@ -169,60 +170,61 @@ class TestTuiIntegration(unittest.TestCase):
         frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
         self.assertEqual(exit_code, 0)
 
-    def test_cloud_login_and_auto_upload(self):
-        with MockPCloudServer() as server:
+    def test_cloud_login_koofr_and_auto_upload(self):
+        # La nube de la interfaz es Koofr (WebDAV) sin menu de servicios.
+        with MockWebdavServer() as server:
             env = {
-                "ANALIZADOR_PCLOUD_API": server.url,
+                "ANALIZADOR_KOOFR_DAV": server.url,
                 "ANALIZADOR_CONFIG_DIR": os.path.join(WORKDIR, "cfg"),
             }
             keys = [
                 ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
-                ("formulario nube", b"n", "ELIGE EL SERVICIO"),
-                ("elegir pcloud", b"3", "NUBE \u00b7 PCLOUD"),
-                ("email", USER.encode(), None),
+                ("formulario koofr", b"n", "NUBE \u00b7 KOOFR"),
+                ("email", WDAV_USER.encode(), None),
                 ("campo contrase\u00f1a", b"\r", None),
-                ("contrase\u00f1a", PASSWORD.encode(), None),
-                ("entrar", b"\r", "Nube configurada: " + USER),
+                ("contrase\u00f1a", WDAV_PASSWORD.encode(), None),
+                ("entrar", b"\r", "Nube configurada: " + WDAV_USER),
                 ("grabar", b"b", "GRABANDO"),
                 ("parar y subir", b"b", "Grabaci\u00f3n terminada"),
             ]
             frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
             self.assertEqual(exit_code, 0)
             config = json.load(open(os.path.join(WORKDIR, "cfg", "nube.json"), encoding="utf-8"))
-            self.assertEqual(config["user"], USER)
-            uploaded = []
+            self.assertEqual(config["tipo"], "webdav")
+            self.assertEqual(config["user"], WDAV_USER)
+            subidos = []
             for _ in range(50):  # la subida va en segundo plano
-                uploaded = [name.decode() for name in server.uploads]
-                if any(name.endswith(".jsonl") for name in uploaded) and \
-                        any(name.endswith("_resumen.json") for name in uploaded):
+                subidos = list(server.files)
+                if any(path.endswith(".jsonl") for path in subidos) and \
+                        any(path.endswith("_resumen.json") for path in subidos):
                     break
                 time.sleep(0.1)
-            self.assertTrue(any(name.endswith(".jsonl") for name in uploaded), uploaded)
-            self.assertTrue(any(name.endswith("_resumen.json") for name in uploaded), uploaded)
+            self.assertTrue(any(path.endswith(".jsonl") for path in subidos), subidos)
+            self.assertTrue(any(path.endswith("_resumen.json") for path in subidos), subidos)
 
     def test_cloud_login_non_ascii_password(self):
         # Regresión: con getch() el formulario partía la ñ en bytes (mojibake)
-        # y pCloud rechazaba el login con credenciales correctas.
-        with MockPCloudServer() as server:
+        # y la nube rechazaba el login con credenciales correctas.
+        with MockWebdavServer() as server:
             env = {
-                "ANALIZADOR_PCLOUD_API": server.url,
+                "ANALIZADOR_KOOFR_DAV": server.url,
                 "ANALIZADOR_CONFIG_DIR": os.path.join(WORKDIR, "cfg_n"),
                 "LANG": "C.UTF-8",
                 "LC_ALL": "C.UTF-8",
             }
             keys = [
                 ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
-                ("formulario nube", b"n", "ELIGE EL SERVICIO"),
-                ("elegir pcloud", b"3", "NUBE \u00b7 PCLOUD"),
-                ("email", USER.encode(), None),
+                ("formulario koofr", b"n", "NUBE \u00b7 KOOFR"),
+                ("email", WDAV_USER.encode(), None),
                 ("campo contrase\u00f1a", b"\r", None),
                 ("contrase\u00f1a con \u00f1", PASSWORD_N.encode(), None),
-                ("entrar", b"\r", "Nube configurada: " + USER),
+                ("entrar", b"\r", "Nube configurada: " + WDAV_USER),
             ]
             frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
             self.assertEqual(exit_code, 0)
-            self.assertIn("Nube configurada: " + USER, frames["entrar"])
-            self.assertEqual(server.login_attempts[-1].get("password"), PASSWORD_N)
+            self.assertIn("Nube configurada: " + WDAV_USER, frames["entrar"])
+            config = json.load(open(os.path.join(WORKDIR, "cfg_n", "nube.json"), encoding="utf-8"))
+            self.assertEqual(config["password"], PASSWORD_N)
 
     def test_cloud_login_koofr_webdav_and_auto_upload(self):
         # Nueva nube por defecto: Koofr vía WebDAV (contraseña de aplicación).
@@ -233,8 +235,7 @@ class TestTuiIntegration(unittest.TestCase):
             }
             keys = [
                 ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
-                ("men\u00fa servicio", b"n", "ELIGE EL SERVICIO"),
-                ("elegir koofr", b"\r", "NUBE \u00b7 KOOFR"),
+                ("formulario koofr", b"n", "NUBE \u00b7 KOOFR"),
                 ("email", WDAV_USER.encode(), None),
                 ("campo contrase\u00f1a", b"\r", None),
                 ("contrase\u00f1a con \u00f1", WDAV_PASSWORD.encode(), None),
@@ -261,9 +262,9 @@ class TestTuiIntegration(unittest.TestCase):
     def test_cloud_login_non_ascii_password_posix_locale(self):
         # Regresión del entorno real de Raspbian Lite: sin locale UTF-8, la TUI
         # debe forzar C.UTF-8 para que la ñ llegue intacta.
-        with MockPCloudServer() as server:
+        with MockWebdavServer() as server:
             env = {
-                "ANALIZADOR_PCLOUD_API": server.url,
+                "ANALIZADOR_KOOFR_DAV": server.url,
                 "ANALIZADOR_CONFIG_DIR": os.path.join(WORKDIR, "cfg_posix"),
                 "LANG": "C",
                 "LC_ALL": "C",
@@ -271,17 +272,17 @@ class TestTuiIntegration(unittest.TestCase):
             }
             keys = [
                 ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
-                ("formulario nube", b"n", "ELIGE EL SERVICIO"),
-                ("elegir pcloud", b"3", "NUBE \u00b7 PCLOUD"),
-                ("email", USER.encode(), None),
+                ("formulario koofr", b"n", "NUBE \u00b7 KOOFR"),
+                ("email", WDAV_USER.encode(), None),
                 ("campo contrase\u00f1a", b"\r", None),
                 ("contrase\u00f1a con \u00f1", PASSWORD_N.encode(), None),
-                ("entrar", b"\r", "Nube configurada: " + USER),
+                ("entrar", b"\r", "Nube configurada: " + WDAV_USER),
             ]
             frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
             self.assertEqual(exit_code, 0)
-            self.assertIn("Nube configurada: " + USER, frames["entrar"])
-            self.assertEqual(server.login_attempts[-1].get("password"), PASSWORD_N)
+            self.assertIn("Nube configurada: " + WDAV_USER, frames["entrar"])
+            config = json.load(open(os.path.join(WORKDIR, "cfg_posix", "nube.json"), encoding="utf-8"))
+            self.assertEqual(config["password"], PASSWORD_N)
 
 
 if __name__ == "__main__":

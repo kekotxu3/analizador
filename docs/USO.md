@@ -40,7 +40,7 @@ interfaz no se congele.
 | `+` / `-` | Más o menos velocidad de refresco |
 | `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración |
 | `b` | En EXPORTAR: empezar o parar la grabación |
-| `n` | En EXPORTAR: elegir tu nube (Koofr, Yandex, pCloud o Nextcloud) |
+| `n` | En EXPORTAR: entrar en tu nube Koofr |
 | `m` | En EXPORTAR: subir los análisis a la nube ahora |
 | `q` | Salir |
 
@@ -74,14 +74,13 @@ OS Lite) y usa solo caracteres ASCII en la consola.
 Los ficheros se guardan en el directorio desde el que lanzas el programa.
 Además, con una cuenta gratuita de nube se pueden subir solos:
 
-- **Servicios**: [Koofr](https://app.koofr.net) (10 GB, recomendada),
-  [Yandex Disk](https://disk.yandex.com) (5 GB), pCloud (10 GB) o cualquier
-  servidor Nextcloud — todos por el protocolo estándar WebDAV (más la API de
-  pCloud). Koofr y Yandex exigen una **contraseña de aplicación** generada en
-  su web (Koofr: Preferencias > Contraseñas).
+- **Servicio**: [Koofr](https://app.koofr.net) (10 GB gratis, sin tarjeta) por
+  el protocolo estándar WebDAV. Exige una **contraseña de aplicación**
+  generada en su web (Koofr: Preferencias > Contraseñas); no es la contraseña
+  de tu cuenta.
 - **Entrar**: forma recomendada desde la terminal, con diagnóstico completo:
-  `analizador --nube-test email@ejemplo.com` (pregunta el servicio y la
-  contraseña; si es correcta guarda las credenciales). Si falla muestra cada
+  `analizador --nube-test email@ejemplo.com` (pide la contraseña de
+  aplicación; si es correcta guarda las credenciales). Si falla muestra cada
   intento de login (método, URL, código HTTP). También desde la interfaz:
   pestaña `4` (EXPORTAR), tecla `n`. Las credenciales se guardan en
   `~/.config/analizador/nube.json` con permisos 600.

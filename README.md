@@ -6,6 +6,8 @@
 
 ![Captura de la interfaz](docs/captura_tui.svg)
 
+![Gráfico de señal estilo wavemon](docs/captura_senal.svg)
+
 [![Release](https://img.shields.io/github/v/release/kekotxu3/analizador)](https://github.com/kekotxu3/analizador/releases/latest)
 [![Python](https://img.shields.io/badge/python-3.9%2B-blue)](#installation)
 [![CI](https://github.com/kekotxu3/analizador/actions/workflows/test.yml/badge.svg)](https://github.com/kekotxu3/analizador/actions/workflows/test.yml)
@@ -94,7 +96,7 @@ analizador        # full TUI — this is all you need
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence, duration |
 | `b` | In EXPORT: start / stop recording |
-| `n` | In EXPORT: choose your cloud (Koofr, Yandex, pCloud or Nextcloud) |
+| `n` | In EXPORT: log in to your Koofr cloud |
 | `m` | In EXPORT: upload analyses to the cloud now |
 | `q` | Quit |
 
@@ -121,29 +123,27 @@ sudo analizador --record 0 --every 10 --dest ia --prefix night   # until Ctrl+C
 
 `--txt`, `--json`, `--save prefix`, `--save-txt f.txt`, `--save-json f.json`, `--list-interfaces`, `--demo` (fake data, no hardware needed).
 
-## Cloud upload (free: Koofr, Yandex, pCloud or Nextcloud)
+## Cloud upload (free: Koofr)
 
 Analyses are saved in the directory where you launch the program
 (`analisis_(...).txt/json` and the series files). To also keep them in the
 cloud, hands-free:
 
-1. Create a free account: [Koofr](https://app.koofr.net) (10 GB,
-   **recommended**), [Yandex Disk](https://disk.yandex.com) (5 GB),
-   [pCloud](https://www.pcloud.com) (10 GB) or any Nextcloud server.
-   With Koofr/Yandex, generate an **app password** in their web settings
-   (Koofr: Preferences > Passwords) and use it as the password.
+1. Create a free [Koofr](https://app.koofr.net) account (10 GB, no card
+   needed) and generate an **app password** in their web settings
+   (Preferences > Passwords): that is the password analizador asks for, not
+   your account password.
 2. Configure the login from the terminal (recommended, with full diagnostics):
 
 ```bash
-sudo analizador --nube-test your@email.com   # asks for the service and password
+sudo analizador --nube-test your@email.com   # asks for the Koofr app password
 ```
 
    If it fails, it prints every login attempt made (method, URL, HTTP status)
    so the exact cause is visible. You can also do it from the UI: run
    `sudo analizador`, go to tab `4` (EXPORT) and press `n`.
 3. On success the credentials are stored in `~/.config/analizador/nube.json`
-   with mode 600 (for pCloud only the session token is stored, never the
-   password). **You only do this once**: the configuration survives updates
+   with mode 600. **You only do this once**: the configuration survives updates
    (`apt upgrade` never touches it) and it is found whether you run
    `analizador` with or without `sudo` (it is stored in your home and owned
    by your user, not root).
@@ -159,11 +159,12 @@ sudo analizador --upload "analisis_(16-12-2026_18-45-30).txt"
 sudo analizador --record 600 --every 5 --upload   # record and upload when done
 ```
 
-Koofr, Yandex and Nextcloud use the standard WebDAV protocol (basic auth over
-HTTPS), which is stable and does not depend on vendor APIs that change over
-time — pCloud retired its digest authentication in late 2026, which broke
-every third-party client. Set `ANALIZADOR_CLOUD_DEBUG=1` to write a detailed
-log to `~/.config/analizador/nube_debug.log`.
+Koofr uses the standard WebDAV protocol (basic auth over HTTPS), which is
+stable and does not depend on vendor APIs that change over time — that is why
+it replaced pCloud as the default cloud (pCloud retired its digest
+authentication in late 2026, which broke every third-party client). Set
+`ANALIZADOR_CLOUD_DEBUG=1` to write a detailed log to
+`~/.config/analizador/nube_debug.log`.
 
 ## Where the data comes from
 

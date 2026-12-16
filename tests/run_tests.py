@@ -251,23 +251,49 @@ class TestUiHelpers(unittest.TestCase):
 
 
 class TestGraph(unittest.TestCase):
-    def test_shape(self):
-        lines = graph_lines([-52.0] * 5, width=5, height=8)
-        self.assertEqual(len(lines), 8)
+    def test_shape_wavemon_style(self):
+        lines = graph_lines([-52.0] * 5, width=14, height=11)
+        self.assertEqual(len(lines), 11)
         for line in lines:
-            self.assertLessEqual(len(line), 10)
+            self.assertEqual(len(line), 14)
         joined = "\n".join(lines)
-        self.assertIn("#", joined)
+        # curva de trazos (un caracter por muestra) como en wavemon
+        self.assertIn("\u2500", joined)
+        # rejilla de '-' cada 5 filas contando desde abajo
+        self.assertIn("-", lines[-1])
+        # etiquetas dBm: arriba el maximo, abajo el minimo
         self.assertIn("-30", lines[0])
         self.assertIn("-100", lines[-1])
 
-    def test_bar_height_grows_with_signal(self):
-        def bar_height(dbm):
+    def test_curve_rises_with_signal(self):
+        def curve_row(dbm):
             lines = graph_lines([float(dbm)], width=1, height=10)
-            return sum(line.count("#") for line in lines)
+            return [index for index, line in enumerate(lines) if "\u2500" in line][0]
 
-        self.assertGreater(bar_height(-40), bar_height(-60))
-        self.assertGreater(bar_height(-60), bar_height(-90))
+        # cuanto mejor la senal, mas arriba (fila menor) el trazo
+        self.assertLess(curve_row(-40), curve_row(-60))
+        self.assertLess(curve_row(-60), curve_row(-90))
+
+    def test_grid_every_five_rows(self):
+        height = 11
+        lines = graph_lines([-52.0] * 3, width=8, height=height)
+        for row in range(height):
+            if (height - 1 - row) % 5 == 0:
+                # '-' en toda la fila, salvo donde la pisa la etiqueta dBm
+                self.assertTrue(set(lines[row]) <= set("-0123456789"), lines[row])
+        # filas sin rejilla: solo espacios y posibles trazos de curva
+        for row in range(height):
+            if (height - 1 - row) % 5 != 0:
+                self.assertTrue(set(lines[row]) <= {" ", "\u2500"})
+
+    def test_labels_end_before_right_edge(self):
+        width, height = 30, 11
+        lines = graph_lines([-52.0] * 3, width=width, height=height)
+        for row in range(height):
+            if (height - 1 - row) % 5 == 0 or row == 0:
+                etiqueta = f"{round(-100 + (height - 1 - row) * 70 / (height - 1))}"
+                self.assertIn(etiqueta, lines[row])
+                self.assertLess(lines[row].index(etiqueta) + len(etiqueta), width - 4 + len(etiqueta) + 1)
 
     def test_never_crashes_on_any_signal(self):
         for dbm in range(-120, 21):
@@ -276,7 +302,7 @@ class TestGraph(unittest.TestCase):
     def test_empty_history(self):
         lines = graph_lines([], width=4, height=6)
         self.assertEqual(len(lines), 6)
-        self.assertTrue(all("#" not in line for line in lines))
+        self.assertTrue(all("\u2500" not in line for line in lines))
 
 
 class TestAutoRange(unittest.TestCase):
@@ -485,6 +511,9 @@ class TestCloud(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="nube_test_")
+        # el servidor es compartido por la clase: limpiar el historial de logins
+        self.server.login_attempts.clear()
+        self.server.login_params = None
         self._old = {key: os.environ.get(key) for key in ("ANALIZADOR_CONFIG_DIR", "ANALIZADOR_PCLOUD_API")}
         os.environ["ANALIZADOR_CONFIG_DIR"] = os.path.join(self.tmp, "cfg")
         os.environ["ANALIZADOR_PCLOUD_API"] = self.server.url
@@ -606,27 +635,34 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(data["auth"], "TOKEN123")
         self.assertEqual(self.server.login_params.get("password"), PASSWORD_N)
 
-    def test_cli_nube_test_saves_session_on_success(self):
+    def test_cli_nube_test_koofr_direct_without_menu(self):
+        "--nube-test ya no pregunta el servicio: va directo a Koofr (WebDAV)."
         import contextlib
         import io
 
         from analizador import cli
 
-        original_getpass, original_input = cli.getpass.getpass, __builtins__.input
-        cli.getpass.getpass = lambda *a: PASSWORD
-        __builtins__.input = lambda *a: "3"  # elige pCloud en el menú de servicio
-        try:
-            buffer = io.StringIO()
-            with contextlib.redirect_stdout(buffer):
-                code = cli.main(["--nube-test", USER])
-        finally:
-            cli.getpass.getpass = original_getpass
-            __builtins__.input = original_input
+        with MockWebdavServer() as server:
+            self._old_koofr = os.environ.get("ANALIZADOR_KOOFR_DAV")
+            os.environ["ANALIZADOR_KOOFR_DAV"] = server.url
+            original_getpass = cli.getpass.getpass
+            cli.getpass.getpass = lambda *a: WDAV_PASSWORD
+            try:
+                buffer = io.StringIO()
+                with contextlib.redirect_stdout(buffer):
+                    code = cli.main(["--nube-test", WDAV_USER])
+            finally:
+                cli.getpass.getpass = original_getpass
+                if self._old_koofr is None:
+                    os.environ.pop("ANALIZADOR_KOOFR_DAV", None)
+                else:
+                    os.environ["ANALIZADOR_KOOFR_DAV"] = self._old_koofr
         self.assertEqual(code, 0)
-        self.assertIn("Login correcto", buffer.getvalue())
+        self.assertIn("Login correcto en Koofr", buffer.getvalue())
+        self.assertNotIn("Elige 1-4", buffer.getvalue())
         config = cloud.load_config()
-        self.assertEqual(config["user"], USER)
-        self.assertEqual(config["auth"], "TOKEN123")
+        self.assertEqual(config["tipo"], "webdav")
+        self.assertEqual(config["user"], WDAV_USER)
 
     def test_config_fallback_between_homes(self):
         # La sesión no se "pierde" al actualizar o por usar sudo: si no está
@@ -822,7 +858,7 @@ class TestWebdav(unittest.TestCase):
         with MockWebdavServer() as server:
             self._old_koofr = os.environ.get("ANALIZADOR_KOOFR_DAV")
             os.environ["ANALIZADOR_KOOFR_DAV"] = server.url
-            respuestas = iter(["1", WDAV_USER])
+            respuestas = iter([WDAV_USER])
             original_getpass, original_input = cli.getpass.getpass, __builtins__.input
             cli.getpass.getpass = lambda *a: WDAV_PASSWORD
             __builtins__.input = lambda *a: next(respuestas)

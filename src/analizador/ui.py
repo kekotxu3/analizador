@@ -74,37 +74,48 @@ def auto_range(history, default_top=GRAPH_TOP_DBM, default_bottom=GRAPH_BOTTOM_D
 
 
 def graph_lines(history, width, height, top=GRAPH_TOP_DBM, bottom=GRAPH_BOTTOM_DBM):
-    """Gráfico de barras vertical estilo wavemon, una barra por muestra.
+    """Gráfico del nivel de señal imitando la pantalla de wavemon.
 
-    Devuelve `height` líneas de texto de ancho 5 + width (eje de etiquetas + barras).
+    Igual que hace wavemon (lhist_scr.c):
+    - una curva de trazos: cada muestra es un '─' a la altura de su nivel,
+      desplazándose de derecha a izquierda con el tiempo;
+    - una rejilla de '-' cada 5 filas por todo el ancho;
+    - etiquetas dBm dentro del área, terminando 5 columnas antes del borde
+      derecho, en las filas de la rejilla y en la superior.
+
+    Devuelve `height` líneas de texto de ancho `width`.
     """
     width = max(1, width)
     height = max(2, height)
     span = top - bottom
+    lienzo = [[" "] * width for _ in range(height)]
+
+    # Rejilla horizontal cada 5 filas (contando desde abajo, como wavemon).
+    filas_rejilla = {r for r in range(height) if (height - 1 - r) % 5 == 0}
+    for r in filas_rejilla:
+        lienzo[r] = ["-"] * width
+
+    # Etiquetas dBm en las filas de la rejilla y en la superior; en wavemon
+    # terminan a LEVEL_TAG_POS (5) columnas del borde derecho.
+    for r in sorted(filas_rejilla | {0}):
+        valor = bottom + (height - 1 - r) * span / (height - 1)
+        etiqueta = f"{round(valor)}"
+        col = width - 5 - len(etiqueta)
+        if col >= 0:
+            for desplazamiento, caracter in enumerate(etiqueta):
+                lienzo[r][col + desplazamiento] = caracter
+
+    # Curva: un trazo por muestra, una columna por muestra, la más reciente
+    # a la derecha (los valores entran desde la derecha, como en wavemon).
     samples = history[-width:]
     samples = [None] * (width - len(samples)) + samples
-    bars = []
-    for value in samples:
+    for col, value in enumerate(samples):
         if value is None:
-            bars.append(0)
             continue
         fraction = (min(top, max(bottom, value)) - bottom) / span
-        bars.append(max(1, int(round(fraction * height))))
-    lines = []
-    for row in range(height):
-        threshold = height - row
-        label = ""
-        if row == 0:
-            label = f"{top:>4}"
-        elif row == height // 2:
-            label = f"{top - span // 2:>4}"
-        elif row == height - 1:
-            label = f"{bottom:>4}"
-        row_chars = [label.ljust(5)]
-        for bar in bars:
-            row_chars.append("#" if bar >= threshold else " ")
-        lines.append("".join(row_chars).rstrip())
-    return lines
+        r = height - 1 - int(round(fraction * (height - 1)))
+        lienzo[r][col] = "─"
+    return ["".join(fila) for fila in lienzo]
 
 
 def fmt(value, suffix=""):
@@ -220,7 +231,7 @@ class Tui:
 
     def upload_to_cloud(self, files=None):
         if not cloud.load_config():
-            self.message = "Nube sin configurar: pulsa n y elige Koofr, Yandex, pCloud o Nextcloud"
+            self.message = "Nube sin configurar: pulsa n y entra en tu cuenta de Koofr"
             return
         files = files if files is not None else self._recordable_files() or self._recent_files()
         if not files:
@@ -263,52 +274,6 @@ class Tui:
 
         self._upload_thread = threading.Thread(target=worker, daemon=True)
         self._upload_thread.start()
-
-    def _choose_provider(self, screen):
-        """Menú para elegir la nube; devuelve la clave del servicio o None."""
-        max_y, max_x = screen.getmaxyx()
-        providers = [
-            ("koofr", "Koofr (10 GB gratis) — recomendada"),
-            ("yandex", "Yandex Disk (5 GB gratis)"),
-            ("pcloud", "pCloud (10 GB gratis)"),
-            ("nextcloud", "Nextcloud (tu servidor o el de un proveedor)"),
-        ]
-        height, width = 9, min(56, max_x - 2)
-        window = curses.newwin(height, width, max(0, (max_y - height) // 2), max(0, (max_x - width) // 2))
-        window.keypad(True)
-        selected = 0
-        screen.nodelay(False)
-        try:
-            while True:
-                window.erase()
-                window.border()
-                window.addstr(0, 2, " NUBE · ELIGE EL SERVICIO ", curses.A_BOLD)
-                window.addstr(2, 2, "Todas gratuitas; los datos se suben al parar la grabación")
-                for index, (key, label) in enumerate(providers):
-                    attr = curses.A_REVERSE if index == selected else curses.A_NORMAL
-                    window.addstr(3 + index, 3, ("* " if index == selected else "  ") + label, attr)
-                window.addstr(height - 2, 2, "Cursores: mover · Intro: elegir · Esc: cancelar")
-                window.refresh()
-                ch = window.get_wch()
-                if isinstance(ch, str):
-                    if ch == "\x1b":
-                        return None
-                    if ch in ("\n", "\r"):
-                        return providers[selected][0]
-                    if ch == "\t":
-                        selected = (selected + 1) % len(providers)
-                    elif ch in ("1", "2", "3", "4"):
-                        return providers[int(ch) - 1][0]
-                elif ch in (curses.KEY_UP,):
-                    selected = (selected - 1) % len(providers)
-                elif ch in (curses.KEY_DOWN, 9):
-                    selected = (selected + 1) % len(providers)
-                elif ch in (10, 13, curses.KEY_ENTER):
-                    return providers[selected][0]
-                elif ch == 27:
-                    return None
-        finally:
-            screen.nodelay(True)
 
     def _ask_fields(self, screen, title, hint, labels):
         """Formulario modal con get_wch (soporta ñ/acentos); devuelve lista o None."""
@@ -373,73 +338,20 @@ class Tui:
 
     def cloud_login_form(self, screen):
         self.message = "Configuración de la nube cancelada"
-        provider = self._choose_provider(screen)
-        if provider is None:
-            return
-        if provider == "koofr":
-            fields = self._ask_fields(
-                screen, "NUBE · KOOFR (10 GB gratis)",
-                "Cuenta gratuita en koofr.com. La contraseña es una\n"
-                "contraseña de aplicación: koofr.com > Preferencias > Contraseñas.",
-                ["Email             : ", "Contraseña app    : "],
-            )
-        elif provider == "yandex":
-            fields = self._ask_fields(
-                screen, "NUBE · YANDEX DISK (5 GB gratis)",
-                "Contraseña de aplicación: id.yandex.com > Seguridad >\n"
-                "Contraseñas de aplicación (para WebDAV).",
-                ["Email             : ", "Contraseña app    : "],
-            )
-        elif provider == "nextcloud":
-            fields = self._ask_fields(
-                screen, "NUBE · NEXTCLOUD",
-                "URL del servidor WebDAV, por ejemplo:\n"
-                "https://tu-servidor/remote.php/dav/files/USUARIO",
-                ["Servidor WebDAV   : ", "Email o usuario   : ", "Contraseña        : "],
-            )
-        else:
-            fields = self._ask_fields(
-                screen, "NUBE · PCLOUD (cuenta gratuita)",
-                "Email y contraseña de pcloud.com (10 GB gratis).\n"
-                "Si falla, prueba con 'analizador --nube-test'.",
-                ["Email             : ", "Contraseña        : "],
-            )
+        fields = self._ask_fields(
+            screen, "NUBE · KOOFR (10 GB gratis)",
+            "Cuenta gratuita en koofr.com. La contraseña es una\n"
+            "contraseña de aplicación: koofr.com > Preferencias > Contraseñas.",
+            ["Email             : ", "Contraseña app    : "],
+        )
         if fields is None:
             return
-        values = [field.strip() for field in fields]
-        if provider == "nextcloud":
-            url, email, password = values[0], values[1], fields[2]
-            if not url or not email or not password:
-                self.message = "Faltan el servidor, el email o la contraseña"
-                return
-            if not url.startswith("http"):
-                self.message = "El servidor debe empezar por https://"
-                return
-            url = url.rstrip("/")
-        else:
-            email, password = values[0], fields[1]
-            if not email or not password:
-                self.message = "Faltan el email o la contraseña"
-                return
-            url = {"koofr": webdav.koofr_url(), "yandex": webdav.yandex_url()}.get(provider)
-        if provider == "pcloud":
-            client = cloud.PCloud()
-            try:
-                client.login(email, password)
-            except cloud.PCloudError as error:
-                if error.code == 2000:
-                    self.message = "pCloud rechazó el login: ejecuta 'analizador --nube-test' para ver el motivo"
-                elif error.code == 4000:
-                    self.message = "Demasiados intentos: espera unos minutos y prueba otra vez"
-                else:
-                    self.message = f"No se pudo entrar en la nube: {error}"
-                return
-            except OSError as error:
-                self.message = f"Sin conexión con pCloud: {error}"
-                return
-            cloud.save_config({"user": email, "auth": client.auth, "api": client.api})
-            self.message = f"Nube configurada: {email} (pCloud)"
+        email = fields[0].strip()
+        password = fields[1]
+        if not email or not password:
+            self.message = "Faltan el email o la contraseña"
             return
+        url = webdav.koofr_url()
         client = webdav.Webdav(url=url, user=email, password=password)
         try:
             client.check()
@@ -453,6 +365,7 @@ class Tui:
             self.message = f"Sin conexión con la nube: {error}"
             return
         cloud.save_config({"tipo": "webdav", "user": email, "password": password, "url": url})
+        self.message = f"Nube configurada: {email}"
         self.message = f"Nube configurada: {email}"
 
     def switch_interface(self):
@@ -479,7 +392,7 @@ class Tui:
 
     # ---------- dibujo ----------
 
-    def panel(self, screen, y, title, lines, color=None):
+    def panel(self, screen, y, title, lines, color=None, line_colors=None):
         max_y, max_x = screen.getmaxyx()
         if max_y - y - 1 < 3:
             return y
@@ -491,7 +404,13 @@ class Tui:
         attr = color if color is not None else curses.A_BOLD
         window.addstr(0, 2, f" {title} ", attr)
         for index, line in enumerate(lines[: height - 2]):
-            window.addstr(index + 1, 2, line[: width - 3])
+            extra = None
+            if line_colors is not None and index < len(line_colors):
+                extra = line_colors[index]
+            if extra is None:
+                window.addstr(index + 1, 2, line[: width - 3])
+            else:
+                window.addstr(index + 1, 2, line[: width - 3], extra)
         window.noutrefresh()
         return y + height
 
@@ -595,12 +514,19 @@ class Tui:
             stats = (f"ahora {fmt(current, ' dBm')} · media {sum(known)/len(known):.1f} dBm · "
                      f"mín {min(known)} · máx {max(known)} · muestras {len(known)}")
         height = max(6, min(14, max_y - y - 6))
-        width = max(20, max_x - 10)
+        width = max(20, max_x - 6)
         top, bottom = auto_range(self.history)
         lines = graph_lines(self.history, width, height, top=top, bottom=bottom)
+        color = signal_color(current)
+        # rejilla y etiquetas en azul suave (pair 4), curva del color de señal
+        line_colors = [
+            curses.color_pair(4) if ((height - 1 - row) % 5 == 0 or row == 0) else color
+            for row in range(height)
+        ]
         lines.append(stats)
+        line_colors.append(None)
         return self.panel(screen, y, "SEÑAL dBm EN EL TIEMPO", lines,
-                          color=signal_color(current))
+                          color=color, line_colors=line_colors)
 
     def draw_networks(self, screen, y, max_y, max_x):
         with self._lock:
@@ -664,11 +590,11 @@ class Tui:
             ]
         else:
             lines = [
-                "Sin cuenta configurada (n para elegir: Koofr, Yandex, pCloud, Nextcloud)",
+                "Sin cuenta configurada (n para entrar en Koofr: cuenta gratuita en koofr.com)",
                 "Al configurarla, cada grabación se sube sola al terminar (m = subir ahora)",
             ]
         if max_y - y - 1 >= 3:
-            self.panel(screen, y, "NUBE (Koofr · Yandex · pCloud · Nextcloud)", lines)
+            self.panel(screen, y, "NUBE (Koofr)", lines)
 
     def show_help(self, screen):
         max_y, max_x = screen.getmaxyx()
@@ -681,7 +607,7 @@ class Tui:
             "+ / -        más o menos refresco de pantalla",
             "d / c / u    (en EXPORTAR) destino, cadencia y duración",
             "b            (en EXPORTAR) empezar o parar la grabación",
-            "n            (en EXPORTAR) entrar en la nube (Koofr, Yandex, pCloud, Nextcloud)",
+            "n            (en EXPORTAR) entrar en Koofr para subir los análisis",
             "m            (en EXPORTAR) subir los análisis a la nube ahora",
             "h            abrir o cerrar esta ayuda",
             "q            salir",
@@ -829,7 +755,9 @@ def init_colors():
     except curses.error:
         pass
     for index, (fg, bg) in enumerate(
-        [(curses.COLOR_RED, -1), (curses.COLOR_YELLOW, -1), (curses.COLOR_GREEN, -1)], start=1
+        [(curses.COLOR_RED, -1), (curses.COLOR_YELLOW, -1), (curses.COLOR_GREEN, -1),
+         (curses.COLOR_CYAN, -1)],  # 4 = rejilla/etiquetas del gráfico, como el azul de wavemon
+        start=1
     ):
         try:
             curses.init_pair(index, fg, bg)
