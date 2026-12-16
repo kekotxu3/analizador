@@ -1,5 +1,5 @@
 Package: analizador
-Version: 0.5.0
+Version: 0.5.1
 Section: net
 Priority: optional
 Architecture: all
@@ -14,13 +14,13 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
  (Koofr, Yandex, pCloud o Nextcloud).
 Filename: ./analizador.deb
-Size: 27844
-MD5Sum: 822f7d867be288738f8ce269cc466f0c
-SHA1: 1a5dc3d9f80fd181a51bddfab0b3b13b77a8c18f
-SHA256: 7ab0aff3acc38e5c8769ad9df773c4eb2693327764f616e5b0fc5293158d01d5
+Size: 28446
+MD5Sum: 1422efae1b8878ec0f6b638a2e0de753
+SHA1: 346b9f27f223887ce0c61a65726d47dccaba3358
+SHA256: 9d40f2e8fd6ac412c0d1a9fc21eebc75195d84de553b97680ab53326f5fcbe86
 
 Package: analizador
-Version: 0.5.0
+Version: 0.5.1
 Section: net
 Priority: optional
 Architecture: all
@@ -34,9 +34,9 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
  (Koofr, Yandex, pCloud o Nextcloud).
-Filename: ./analizador_0.5.0_all.deb
-Size: 27844
-MD5Sum: 822f7d867be288738f8ce269cc466f0c
-SHA1: 1a5dc3d9f80fd181a51bddfab0b3b13b77a8c18f
-SHA256: 7ab0aff3acc38e5c8769ad9df773c4eb2693327764f616e5b0fc5293158d01d5
+Filename: ./analizador_0.5.1_all.deb
+Size: 28446
+MD5Sum: 1422efae1b8878ec0f6b638a2e0de753
+SHA1: 346b9f27f223887ce0c61a65726d47dccaba3358
+SHA256: 9d40f2e8fd6ac412c0d1a9fc21eebc75195d84de553b97680ab53326f5fcbe86
 
