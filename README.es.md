@@ -174,7 +174,10 @@ sudo analizador --nube-test tu@email.com   # pregunta el servicio y la contrase�
    interfaz: `sudo analizador`, pestaña `4` (EXPORTAR), tecla `n`.
 3. Si el login es correcto, las credenciales se guardan en
    `~/.config/analizador/nube.json` con permisos 600 (en pCloud solo se guarda
-   el token de sesión, nunca la contraseña).
+   el token de sesión, nunca la contraseña). **Solo lo haces una vez**: la
+   configuración sobrevive a las actualizaciones (`apt upgrade` no la toca) y
+   se encuentra igual ejecutando `analizador` con o sin `sudo` (se guarda en
+   tu home y es de tu usuario, no de root).
 4. A partir de ahí, **cada grabación se sube sola** a tu nube al terminar
    (también si sales con `q` a mitad). La tecla `m` sube cuando quieras los
    ficheros más recientes, y en la terminal:

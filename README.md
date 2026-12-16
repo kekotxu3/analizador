@@ -143,7 +143,10 @@ sudo analizador --nube-test your@email.com   # asks for the service and password
    `sudo analizador`, go to tab `4` (EXPORT) and press `n`.
 3. On success the credentials are stored in `~/.config/analizador/nube.json`
    with mode 600 (for pCloud only the session token is stored, never the
-   password).
+   password). **You only do this once**: the configuration survives updates
+   (`apt upgrade` never touches it) and it is found whether you run
+   `analizador` with or without `sudo` (it is stored in your home and owned
+   by your user, not root).
 4. From then on, **every recording uploads itself** to your cloud when it
    stops (also if you quit with `q` mid-recording). The `m` key uploads the
    latest files on demand, and from the terminal:

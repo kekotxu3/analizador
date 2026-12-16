@@ -628,6 +628,42 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(config["user"], USER)
         self.assertEqual(config["auth"], "TOKEN123")
 
+    def test_config_fallback_between_homes(self):
+        # La sesión no se "pierde" al actualizar o por usar sudo: si no está
+        # en el home del usuario, se busca en el de root (y viceversa).
+        usuario, root = os.path.join(self.tmp, "home_usuario", ".config", "analizador"), \
+            os.path.join(self.tmp, "home_root", ".config", "analizador")
+        os.makedirs(root, exist_ok=True)
+        originales = (cloud.config_candidates, os.environ.get("SUDO_USER"))
+        cloud.config_candidates = lambda: [usuario, root]
+        os.environ.pop("ANALIZADOR_CONFIG_DIR", None)
+        try:
+            self.assertIsNone(cloud.load_config())  # aún no hay nada
+            with open(os.path.join(root, "nube.json"), "w", encoding="utf-8") as handle:
+                json.dump({"user": USER, "auth": "TOKEN123", "api": "https://api.pcloud.com"}, handle)
+            config = cloud.load_config()
+            self.assertIsNotNone(config)
+            self.assertEqual(config["user"], USER)
+            # al guardar de nuevo va al primer directorio (el del usuario real)
+            path = cloud.save_config({"user": USER, "auth": "TOKEN_NUEVO", "api": "https://api.pcloud.com"})
+            self.assertTrue(path.startswith(usuario))
+        finally:
+            cloud.config_candidates = originales[0]
+            if originales[1] is not None:
+                os.environ["ANALIZADOR_CONFIG_DIR"] = originales[1]
+
+    def test_save_config_owns_file_as_sudo_user(self):
+        import getpass
+
+        usuario = getpass.getuser()
+        os.environ["SUDO_USER"] = usuario
+        try:
+            path = cloud.save_config({"user": USER, "auth": "TOKEN123", "api": "x"})
+            self.assertEqual(os.stat(path).st_uid, os.getuid())
+            self.assertEqual(cloud.load_config()["user"], USER)
+        finally:
+            os.environ.pop("SUDO_USER", None)
+
     def test_config_roundtrip_and_permissions(self):
         cloud.save_config({"user": USER, "auth": "TOKEN123", "api": self.server.url})
         self.assertEqual(cloud.load_config()["user"], USER)

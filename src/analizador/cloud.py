@@ -10,6 +10,7 @@ import hashlib
 import http.client
 import json
 import os
+import pwd
 import time
 import urllib.parse
 
@@ -18,28 +19,60 @@ EU_API = "https://eapi.pcloud.com"
 TIMEOUT_S = 60
 
 
+def config_candidates():
+    """Directorios de configuración por orden de preferencia.
+
+    Con sudo se usa el home del usuario que lo invocó (y no el de root), para
+    que la nube configurada una sola vez sirva igual con y sin sudo. Si no se
+    encuentra ahí, se mira también en el home de root (configuraciones
+    antiguas), para que la sesión no se "pierda" nunca al actualizar.
+    """
+    override = os.environ.get("ANALIZADOR_CONFIG_DIR")
+    if override:
+        return [override]
+    dirs = []
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user:
+        try:
+            dirs.append(os.path.join(pwd.getpwnam(sudo_user).pw_dir, ".config", "analizador"))
+        except KeyError:
+            pass
+    dirs.append(os.path.join(os.path.expanduser("~"), ".config", "analizador"))
+    unicos = []
+    for directory in dirs:
+        if directory not in unicos:
+            unicos.append(directory)
+    return unicos
+
+
 def config_dir():
-    return os.environ.get("ANALIZADOR_CONFIG_DIR") or os.path.join(
-        os.path.expanduser("~"), ".config", "analizador"
-    )
+    return config_candidates()[0]
 
 
 def config_path():
     return os.path.join(config_dir(), "nube.json")
 
 
-def load_config():
-    try:
-        with open(config_path(), encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return None
+def _valid_config(data):
     if not isinstance(data, dict) or not data.get("user"):
-        return None
+        return False
     if data.get("tipo") == "webdav" and data.get("password") and data.get("url"):
-        return data
-    if data.get("auth"):
-        return data
+        return True
+    return bool(data.get("auth"))
+
+
+def load_config():
+    # Busca la configuración en todos los homes posibles (usuario y root):
+    # así no hace falta volver a meter la contraseña tras una actualización
+    # ni por haberla configurado con o sin sudo.
+    for directory in config_candidates():
+        try:
+            with open(os.path.join(directory, "nube.json"), encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if _valid_config(data):
+            return data
     return None
 
 
@@ -49,14 +82,25 @@ def save_config(data):
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         json.dump(data, handle)
+    # Si se ejecuta con sudo, el fichero queda del usuario real (no de root),
+    # para que también funcione sin sudo y no sea "de root".
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user:
+        try:
+            entrada = pwd.getpwnam(sudo_user)
+            os.chown(path, entrada.pw_uid, entrada.pw_gid)
+            os.chown(os.path.dirname(path), entrada.pw_uid, entrada.pw_gid)
+        except (KeyError, OSError):
+            pass
     return path
 
 
 def clear_config():
-    try:
-        os.remove(config_path())
-    except OSError:
-        pass
+    for directory in config_candidates():
+        try:
+            os.remove(os.path.join(directory, "nube.json"))
+        except OSError:
+            pass
 
 
 class PCloudError(Exception):
