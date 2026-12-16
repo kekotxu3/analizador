@@ -140,9 +140,9 @@ actual) tienes dos caminos:
 (humano → IA → ambos), con `c` la cadencia (cada 1-60 s), con `u` la duración
 (30 s hasta continuo) y con `b` empiezas o paras. Al parar se escriben:
 
-- `analizador_serie_<fecha>.txt` — una línea legible por muestra.
-- `analizador_serie_<fecha>.jsonl` — un JSON por muestra (para IA).
-- `analizador_serie_<fecha>_resumen.json` — media/mín/máx de señal y bitrate y
+- `analisis_(16-12-2026_18-45-30).txt` — una línea legible por muestra.
+- `analisis_(16-12-2026_18-45-30).jsonl` — un JSON por muestra (para IA).
+- `analisis_(...)_resumen.json` — media/mín/máx de señal y bitrate y
   todas las redes vistas con su señal media.
 
 **Sin interfaz** (ideal para scripts o SSH largos):
@@ -155,7 +155,7 @@ sudo analizador --record 0 --every 10 --dest ia --prefix noche   # hasta Ctrl+C
 ## Subir los análisis a la nube (gratis: Koofr, Yandex, pCloud o Nextcloud)
 
 Los análisis se guardan en el directorio desde el que lanzas el programa
-(`analizador_*.txt/json` y `analizador_serie_*`). Para tenerlos además en la
+(`analisis_(...).txt/json` y las series). Para tenerlos además en la
 nube sin hacer nada:
 
 1. Crea una cuenta gratuita: [Koofr](https://app.koofr.net) (10 GB,
@@ -180,7 +180,7 @@ sudo analizador --nube-test tu@email.com   # pregunta el servicio y la contrase�
    ficheros más recientes, y en la terminal:
 
 ```bash
-sudo analizador --upload analizador_serie_20250101_130000.txt
+sudo analizador --upload "analisis_(16-12-2026_18-45-30).txt"
 sudo analizador --record 600 --every 5 --upload   # graba y sube al terminar
 ```
 

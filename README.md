@@ -106,9 +106,9 @@ Two ways to record how your network evolves over time (not just a snapshot):
 
 **From the UI**: tab `4` (EXPORT). `d` picks the destination (human → AI → both), `c` the cadence (every 1-60 s), `u` the duration (30 s up to unlimited), `b` starts/stops. When it stops you get:
 
-- `analizador_serie_<date>.txt` — one readable line per sample.
-- `analizador_serie_<date>.jsonl` — one JSON object per sample (for AI).
-- `analizador_serie_<date>_resumen.json` — signal/bitrate averages, min/max, and every network seen with its mean signal.
+- `analisis_(16-12-2026_18-45-30).txt` — one readable line per sample.
+- `analisis_(16-12-2026_18-45-30).jsonl` — one JSON object per sample (for AI).
+- `analisis_(...)_resumen.json` — signal/bitrate averages, min/max, and every network seen with its mean signal.
 
 **Headless** (great for scripts and long SSH sessions):
 
@@ -124,7 +124,7 @@ sudo analizador --record 0 --every 10 --dest ia --prefix night   # until Ctrl+C
 ## Cloud upload (free: Koofr, Yandex, pCloud or Nextcloud)
 
 Analyses are saved in the directory where you launch the program
-(`analizador_*.txt/json` and `analizador_serie_*`). To also keep them in the
+(`analisis_(...).txt/json` and the series files). To also keep them in the
 cloud, hands-free:
 
 1. Create a free account: [Koofr](https://app.koofr.net) (10 GB,
@@ -149,7 +149,7 @@ sudo analizador --nube-test your@email.com   # asks for the service and password
    latest files on demand, and from the terminal:
 
 ```bash
-sudo analizador --upload analizador_serie_20250101_130000.txt
+sudo analizador --upload "analisis_(16-12-2026_18-45-30).txt"
 sudo analizador --record 600 --every 5 --upload   # record and upload when done
 ```
 

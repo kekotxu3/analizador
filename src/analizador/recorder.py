@@ -1,6 +1,7 @@
 """Grabación de series temporales: exporta muestras periódicas para humanos e IA."""
 
 import json
+import os
 import statistics
 from datetime import datetime
 from dataclasses import dataclass
@@ -136,7 +137,7 @@ def build_summary(samples: list) -> dict:
 class Recorder:
     """Escribe muestras periódicas mientras está activo; genera un resumen al parar."""
 
-    def __init__(self, config: RecordingConfig, prefix: str = "analizador_serie"):
+    def __init__(self, config: RecordingConfig, prefix: str = "analisis_"):
         self.config = config
         self.prefix = prefix
         self.active = False
@@ -149,9 +150,17 @@ class Recorder:
     def start(self):
         if self.active:
             return
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        base = f"{self.prefix}_{stamp}"
+        # Formato pedido: analisis_(16-12-2026_18-45-30).  La barra "/" no se
+        # puede usar en nombres de fichero en Linux, por eso van guiones.
+        stamp = datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
+        base = f"{self.prefix}({stamp})"
+        sufijo = 2
+        while os.path.exists(base + ".jsonl") or os.path.exists(base + ".txt") \
+                or os.path.exists(base + "_resumen.json"):
+            base = f"{self.prefix}({stamp})-{sufijo}"  # no machacar la anterior
+            sufijo += 1
         self.samples = []
+        self.paths = {}  # sin rutas de la grabación anterior
         self._t0 = None
         self._last = None
         if self.config.destino in ("ia", "ambos"):
@@ -190,7 +199,7 @@ class Recorder:
 
     def stop(self):
         if not self.active:
-            return self.paths
+            return None  # ya parada: evita subir otra vez lo mismo al salir
         base = None
         if self.paths.get("ia"):
             base = self.paths["ia"][: -len(".jsonl")]

@@ -356,6 +356,37 @@ class TestRecorder(unittest.TestCase):
         self.assertEqual(summary["señal"]["max_dbm"], -52.0)
         self.assertIn("a4:2b:b0:11:22:32", summary["redes_vistas"])
 
+    def test_recorder_names_and_double_stop(self):
+        # Nombres pedidos: analisis_(16-12-2026_18-45-30)... y stop() solo
+        # devuelve rutas la primera vez (evita subir dos veces lo mismo).
+        import re
+
+        with tempfile.TemporaryDirectory() as tmp:
+            config = RecordingConfig(destino="ambos", cadencia_s=1)
+            recorder = Recorder(config, prefix=os.path.join(tmp, "analisis_"))
+            recorder.start()
+            recorder.record(demo_snapshot(), now=0)
+            patron = re.compile(r"analisis_\(\d{2}-\d{2}-\d{4}_\d{2}-\d{2}-\d{2}\)\.jsonl$")
+            self.assertRegex(recorder.paths["ia"], patron)
+            primero = dict(recorder.paths)
+            paths = recorder.stop()
+            self.assertIsNotNone(paths)
+            self.assertIn("resumen", paths)
+            self.assertIsNone(recorder.stop())  # segunda parada: ya no hay rutas
+            recorder.start()  # nueva grabación: rutas limpias, nombre nuevo
+            recorder.record(demo_snapshot(), now=0)
+            self.assertNotEqual(recorder.paths["ia"], primero["ia"])
+
+    def test_default_paths_format(self):
+        import re
+
+        from analizador.export import default_paths
+
+        json_path, txt_path = default_paths()
+        patron = re.compile(r"analisis_\(\d{2}-\d{2}-\d{4}_\d{2}-\d{2}-\d{2}\)\.json$")
+        self.assertRegex(json_path, patron)
+        self.assertTrue(txt_path.endswith(".txt"))
+
     def test_recorder_full_flow(self):
         import tempfile
 

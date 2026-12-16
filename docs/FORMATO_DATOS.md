@@ -116,7 +116,7 @@ Preguntas típicas que una IA puede responder con este JSON:
 Al grabar durante un periodo se crean hasta tres ficheros con el mismo sello
 de tiempo:
 
-### Serie para IA: `analizador_serie_<fecha>.jsonl`
+### Serie para IA: `analisis_(16-12-2026_18-45-30).jsonl`
 
 Una línea por muestra, cada una es el mismo esquema de instantánea de arriba
 pero **sin los volcados crudos** (`raw` va vacío) para que el fichero sea
@@ -128,7 +128,7 @@ compacto:
  "access_points": [...]}
 ```
 
-### Serie para humanos: `analizador_serie_<fecha>.txt`
+### Serie para humanos: `analisis_(16-12-2026_18-45-30).txt`
 
 Una línea por muestra:
 
@@ -136,7 +136,7 @@ Una línea por muestra:
 2025-01-01T13:00:00 SSID=MiRed señal=-52.0dBm calidad=58/70 bitrate=866.7Mbps IP=192.168.1.42 redes=5 mejor=-44dBm
 ```
 
-### Resumen: `analizador_serie_<fecha>_resumen.json`
+### Resumen: `analisis_(...)_resumen.json`
 
 Escrito al parar la grabación, con las estadísticas de todo el periodo:
 

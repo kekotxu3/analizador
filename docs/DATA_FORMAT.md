@@ -109,7 +109,7 @@ Typical questions an AI can answer from this JSON:
 When you record over a period, up to three files are created with the same
 timestamp:
 
-### AI series: `analizador_serie_<date>.jsonl`
+### AI series: `analisis_(16-12-2026_18-45-30).jsonl`
 
 One line per sample; each one is the snapshot schema above but **without the
 raw dumps** (`raw` is emptied) to keep the file compact:
@@ -120,7 +120,7 @@ raw dumps** (`raw` is emptied) to keep the file compact:
  "access_points": [...]}
 ```
 
-### Human series: `analizador_serie_<date>.txt`
+### Human series: `analisis_(16-12-2026_18-45-30).txt`
 
 One line per sample:
 
@@ -128,7 +128,7 @@ One line per sample:
 2025-01-01T13:00:00 SSID=MyNet signal=-52.0dBm quality=58/70 bitrate=866.7Mbps IP=192.168.1.42 networks=5 best=-44dBm
 ```
 
-### Summary: `analizador_serie_<date>_resumen.json`
+### Summary: `analisis_(...)_resumen.json`
 
 Written when the recording stops, with the statistics of the whole period:
 

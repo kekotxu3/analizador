@@ -9,6 +9,7 @@ import time
 
 from . import cloud
 from . import webdav
+from . import __version__
 from .export import default_paths, save_json, save_txt
 from .recorder import RecordingConfig, Recorder
 
@@ -126,6 +127,8 @@ class Tui:
         self._lock = threading.Lock()
         self._scan_stop = threading.Event()
         self._scan_thread = None
+        self._auto_subidos = set()  # rutas ya subidas automáticamente a la nube
+        self._upload_thread = None
         if self.live:
             self._start_scan_thread()
 
@@ -193,8 +196,9 @@ class Tui:
             stopped = self.recorder.record(self.snapshot)
             if stopped:
                 paths = self.recorder.paths
-                self.message = f"Grabación terminada: {paths.get('resumen', paths)}"
-                self.auto_upload_recording(paths)
+                if paths:
+                    self.message = f"Grabación terminada: {paths.get('resumen', paths)}"
+                    self.auto_upload_recording(paths)
 
     def save_data(self):
         json_path, txt_path = default_paths()
@@ -209,9 +213,8 @@ class Tui:
 
     def _recent_files(self):
         candidates = (
-            glob.glob("analizador_serie_*")
-            + glob.glob("analizador_2*.json")
-            + glob.glob("analizador_2*.txt")
+            glob.glob("analisis_*")  # formato nuevo: analisis_(16-12-2026_18-45-30)
+            + glob.glob("analizador_*")  # compatibilidad con ficheros antiguos
         )
         return sorted(set(candidates), key=os.path.getmtime, reverse=True)
 
@@ -236,8 +239,30 @@ class Tui:
             self.message = f"No se pudo subir: {'; '.join(errors)}"
 
     def auto_upload_recording(self, paths):
-        if cloud.load_config() and paths:
-            self.upload_to_cloud(self._recordable_files(paths))
+        """Sube la grabación una sola vez y en segundo plano (sin bloquear la UI)."""
+        files = self._recordable_files(paths) if paths else []
+        if not files or not cloud.load_config():
+            return
+        nuevos = [path for path in files if os.path.abspath(path) not in self._auto_subidos]
+        if not nuevos:
+            return
+        self.message = f"Grabación terminada · subiendo {len(nuevos)} fichero/s a la nube..."
+
+        def worker():
+            try:
+                uploaded, errors = cloud.upload_files(nuevos)
+            except Exception as error:
+                self.message = f"Error al subir a la nube: {error}"
+                return
+            if errors:
+                self.message = f"Subidos {len(uploaded)}; fallos: {'; '.join(errors)}"
+            else:
+                for path in nuevos:
+                    self._auto_subidos.add(os.path.abspath(path))
+                self.message = f"Grabación subida a la nube ({len(uploaded)} fichero/s)"
+
+        self._upload_thread = threading.Thread(target=worker, daemon=True)
+        self._upload_thread.start()
 
     def _choose_provider(self, screen):
         """Menú para elegir la nube; devuelve la clave del servicio o None."""
@@ -445,9 +470,12 @@ class Tui:
     def cleanup(self):
         if self.recorder.active:
             paths = self.recorder.stop()
-            self.message = f"Grabación guardada: {paths.get('resumen', paths)}"
-            self.auto_upload_recording(paths)
+            if paths:
+                self.message = f"Grabación guardada: {paths.get('resumen', paths)}"
+                self.auto_upload_recording(paths)
         self._scan_stop.set()
+        if self._upload_thread is not None:
+            self._upload_thread.join(timeout=2)  # deja terminar una subida rápida
 
     # ---------- dibujo ----------
 
@@ -520,7 +548,7 @@ class Tui:
             screen.noutrefresh()
             curses.doupdate()
             return
-        tab_title = f"ANALIZADOR · pantalla {self.tab + 1}/4 {TABS[self.tab]}"
+        tab_title = f"ANALIZADOR v{__version__} · pantalla {self.tab + 1}/4 {TABS[self.tab]}"
         footer_window = curses.newwin(1, max_x, max_y - 1, 0)
         footer_window.bkgd(" ", curses.A_REVERSE)
         footer_window.addstr(0, 0, self.footer()[: max_x - 1])
@@ -782,8 +810,9 @@ class Tui:
                 elif action == "toggle_record":
                     if self.recorder.active:
                         paths = self.recorder.stop()
-                        self.message = f"Grabación terminada: {paths.get('resumen', paths)}"
-                        self.auto_upload_recording(paths)
+                        if paths:
+                            self.message = f"Grabación terminada: {paths.get('resumen', paths)}"
+                            self.auto_upload_recording(paths)
                     else:
                         self.recorder.start()
                         self.recorder.record(self.snapshot)

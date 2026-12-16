@@ -184,13 +184,19 @@ class TestTuiIntegration(unittest.TestCase):
                 ("contrase\u00f1a", PASSWORD.encode(), None),
                 ("entrar", b"\r", "Nube configurada: " + USER),
                 ("grabar", b"b", "GRABANDO"),
-                ("parar y subir", b"b", "Subido a la nube"),
+                ("parar y subir", b"b", "Grabaci\u00f3n terminada"),
             ]
             frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
             self.assertEqual(exit_code, 0)
             config = json.load(open(os.path.join(WORKDIR, "cfg", "nube.json"), encoding="utf-8"))
             self.assertEqual(config["user"], USER)
-            uploaded = [name.decode() for name in server.uploads]
+            uploaded = []
+            for _ in range(50):  # la subida va en segundo plano
+                uploaded = [name.decode() for name in server.uploads]
+                if any(name.endswith(".jsonl") for name in uploaded) and \
+                        any(name.endswith("_resumen.json") for name in uploaded):
+                    break
+                time.sleep(0.1)
             self.assertTrue(any(name.endswith(".jsonl") for name in uploaded), uploaded)
             self.assertTrue(any(name.endswith("_resumen.json") for name in uploaded), uploaded)
 
@@ -234,7 +240,7 @@ class TestTuiIntegration(unittest.TestCase):
                 ("contrase\u00f1a con \u00f1", WDAV_PASSWORD.encode(), None),
                 ("entrar", b"\r", "Nube configurada: " + WDAV_USER),
                 ("grabar", b"b", "GRABANDO"),
-                ("parar y subir", b"b", "Subido a la nube"),
+                ("parar y subir", b"b", "Grabaci\u00f3n terminada"),
             ]
             frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
             self.assertEqual(exit_code, 0)
@@ -242,7 +248,13 @@ class TestTuiIntegration(unittest.TestCase):
             self.assertEqual(config["tipo"], "webdav")
             self.assertEqual(config["user"], WDAV_USER)
             self.assertEqual(config["password"], WDAV_PASSWORD)
-            subidos = [path for path in server.files]
+            subidos = []
+            for _ in range(50):  # la subida va en segundo plano
+                subidos = list(server.files)
+                if any(path.endswith(".jsonl") for path in subidos) and \
+                        any(path.endswith("_resumen.json") for path in subidos):
+                    break
+                time.sleep(0.1)
             self.assertTrue(any(path.endswith(".jsonl") for path in subidos), subidos)
             self.assertTrue(any(path.endswith("_resumen.json") for path in subidos), subidos)
 

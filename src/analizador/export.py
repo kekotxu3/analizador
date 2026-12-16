@@ -100,8 +100,8 @@ def save_txt(snapshot: WirelessSnapshot, path: str):
         handle.write(format_txt(snapshot))
 
 
-def default_paths(prefix="analizador"):
-    stamp = __import__("datetime").datetime.now().strftime("%Y%m%d_%H%M%S")
-    json_path = os.path.abspath(f"{prefix}_{stamp}.json")
-    txt_path = os.path.abspath(f"{prefix}_{stamp}.txt")
+def default_paths(prefix="analisis_"):
+    stamp = __import__("datetime").datetime.now().strftime("%d-%m-%Y_%H-%M-%S")
+    json_path = os.path.abspath(f"{prefix}({stamp}).json")
+    txt_path = os.path.abspath(f"{prefix}({stamp}).txt")
     return json_path, txt_path

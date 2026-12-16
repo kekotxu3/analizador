@@ -58,7 +58,7 @@ def run_recording(args):
         cadencia_s=max(1, int(args.every)),
         duracion_s=int(args.record) if args.record > 0 else None,
     )
-    recorder = Recorder(config, prefix=args.prefix or "analizador_serie")
+    recorder = Recorder(config, prefix=args.prefix or "analisis_")
     recorder.start()
     print(f"Grabando ({config.destino}, cada {config.cadencia_s} s, "
           f"duración {config.duracion_label()}). Ctrl+C para parar.")
@@ -77,7 +77,7 @@ def run_recording(args):
     except KeyboardInterrupt:
         pass
     finally:
-        paths = recorder.stop()
+        paths = recorder.stop() or {}  # None si ya estaba parada
     for destino in ("ia", "humano", "resumen"):
         if paths.get(destino):
             print(f"Guardado ({destino}): {paths[destino]}")
@@ -215,7 +215,7 @@ def run_headless(args, snapshot):
     if args.txt:
         print(format_txt(snapshot))
     if args.save is not None:
-        prefix = args.save or "analizador"
+        prefix = args.save or "analisis_"
         json_path = os.path.abspath(f"{prefix}.json")
         txt_path = os.path.abspath(f"{prefix}.txt")
         save_json(snapshot, json_path)
