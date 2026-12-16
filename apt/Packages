@@ -1,11 +1,11 @@
 Package: analizador
-Version: 0.3.7
+Version: 0.4.0
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 148
+Installed-Size: 160
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
@@ -13,28 +13,28 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a pCloud.
 Filename: ./analizador.deb
-Size: 23984
-MD5Sum: de276567347169e89b2fb2ab96f63777
-SHA1: 0c0b8cfc3aaf767a47d5419e6ce81c48b493d485
-SHA256: 70baaa085bbbf393b1816e42e7beb14f947468aae7c22c046f602df6c14a0485
+Size: 26986
+MD5Sum: 1afeb7ed23547d5a27fec857d08c486c
+SHA1: 9246eb27f716c7709dc4cd17875b3594f9d401b7
+SHA256: 8a8b1e30f66cffc023a36d8424b327bc6ef8502c7228ba88e676a3e2db271589
 
 Package: analizador
-Version: 0.3.7
+Version: 0.4.0
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 148
+Installed-Size: 160
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  Analizador de redes WiFi para terminal (Raspbian/Debian): escaneo en vivo,
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a pCloud.
-Filename: ./analizador_0.3.7_all.deb
-Size: 23984
-MD5Sum: de276567347169e89b2fb2ab96f63777
-SHA1: 0c0b8cfc3aaf767a47d5419e6ce81c48b493d485
-SHA256: 70baaa085bbbf393b1816e42e7beb14f947468aae7c22c046f602df6c14a0485
+Filename: ./analizador_0.4.0_all.deb
+Size: 26986
+MD5Sum: 1afeb7ed23547d5a27fec857d08c486c
+SHA1: 9246eb27f716c7709dc4cd17875b3594f9d401b7
+SHA256: 8a8b1e30f66cffc023a36d8424b327bc6ef8502c7228ba88e676a3e2db271589
 
