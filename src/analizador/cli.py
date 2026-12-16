@@ -26,8 +26,8 @@ def build_parser():
     parser.add_argument("--save-json", metavar="FICHERO", help="Guardar instantánea JSON en FICHERO")
     parser.add_argument("--save", nargs="?", const="", metavar="PREFIJO", help="Guardar TXT y JSON (prefijo opcional de los ficheros)")
     parser.add_argument("--record", type=float, default=None, metavar="SEG", help="Grabar muestras durante SEG segundos (0 = hasta Ctrl+C) sin interfaz")
-    parser.add_argument("--upload", nargs="*", metavar="FICHERO", help="Subir ficheros de análisis a la nube pCloud (sesión configurada desde la interfaz); con --record sube la grabación al terminar")
-    parser.add_argument("--nube-test", nargs="?", const="", metavar="EMAIL", help="Probar el login de pCloud con diagnóstico detallado; si acierta, deja la nube configurada. Pide la contraseña por teclado")
+    parser.add_argument("--upload", nargs="*", metavar="FICHERO", help="Subir ficheros de análisis a la nube (Koofr, Yandex, pCloud o Nextcloud, sesión configurada con --nube-test o desde la interfaz); con --record sube la grabación al terminar")
+    parser.add_argument("--nube-test", nargs="?", const="", metavar="EMAIL", help="Configurar y probar el login de la nube (Koofr, Yandex, pCloud o Nextcloud) con diagnóstico detallado; pide la contraseña por teclado")
     parser.add_argument("--every", type=float, default=5.0, metavar="SEG", help="Cadencia de las muestras al grabar (por defecto 5 s)")
     parser.add_argument("--dest", choices=DESTINOS, default="ambos", help="Destino de la grabación: humano, ia o ambos")
     parser.add_argument("--prefix", default=None, metavar="PREFIJO", help="Prefijo de los ficheros de grabación")
@@ -96,7 +96,7 @@ def upload_files_cli(files):
 
     if not cloud.load_config():
         print("Nube sin configurar: abre la interfaz (analizador), pestaña EXPORTAR "
-              "y pulsa n para entrar con tu cuenta de pCloud, o usa 'analizador --nube-test'.", file=sys.stderr)
+              "y pulsa n para configurar tu nube, o usa 'analizador --nube-test'.", file=sys.stderr)
         return 1
     uploaded, errors = cloud.upload_files(files)
     for name in uploaded:
@@ -107,40 +107,105 @@ def upload_files_cli(files):
 
 
 def cloud_login_test(email):
-    """Diagnóstico completo del login de pCloud; deja la sesión guardada si acierta."""
+    """Diagnóstico completo del login de nube; deja la sesión guardada si acierta."""
     from . import cloud
+    from . import webdav
+
+    print("Servicio de nube:")
+    print("  1) Koofr (10 GB gratis; contraseña de aplicación de koofr.com)")
+    print("  2) Yandex Disk (5 GB gratis; contraseña de aplicación)")
+    print("  3) pCloud (10 GB gratis)")
+    print("  4) Nextcloud (tu servidor WebDAV)")
+    try:
+        opcion = input("Elige 1-4 [1]: ").strip() or "1"
+    except EOFError:
+        return 1
+    if opcion not in ("1", "2", "3", "4"):
+        print("Opción no válida.", file=sys.stderr)
+        return 1
+
+    if opcion == "4":
+        try:
+            url = input("URL WebDAV del servidor (https://.../remote.php/dav/files/USUARIO): ").strip()
+        except EOFError:
+            return 1
+        if not url.startswith("http"):
+            print("La URL debe empezar por https://", file=sys.stderr)
+            return 1
+        url = url.rstrip("/")
+        servicio = f"Nextcloud ({url})"
+    else:
+        servicio = {"1": "Koofr", "2": "Yandex Disk", "3": "pCloud"}[opcion]
+        url = {"1": webdav.koofr_url(), "2": webdav.yandex_url()}.get(opcion)
 
     if not email:
         try:
-            email = input("Email de pCloud: ").strip()
+            email = input(f"Email de {servicio}: ").strip()
         except EOFError:
             return 1
-    password = getpass.getpass("Contraseña de pCloud: ")
+    etiqueta = "Contraseña" if opcion == "3" else "Contraseña de aplicación"
+    password = getpass.getpass(f"{etiqueta} de {servicio}: ")
     if not email or not password:
         print("Faltan el email o la contraseña.", file=sys.stderr)
         return 1
-    client = cloud.PCloud()
-    print("Probando el login en pCloud (prueba /login y /userinfo en los servidores "
-          "de EE.UU. y Europa)...")
+
+    if opcion == "3":
+        client = cloud.PCloud()
+        print("Probando el login en pCloud (prueba /login y /userinfo en los servidores "
+              "de EE.UU. y Europa)...")
+        try:
+            client.login(email, password)
+        except cloud.PCloudError as error:
+            print(f"\nFALLO ({error.code}): {error}", file=sys.stderr)
+            if client.attempts:
+                print("\nIntentos realizados:", file=sys.stderr)
+                for attempt in client.attempts:
+                    print(f"  {attempt['host']} {attempt['method']} /{attempt['endpoint']} "
+                          f"-> {attempt['code']} {attempt['error']}", file=sys.stderr)
+            print("\nPistas:", file=sys.stderr)
+            print(" - Comprueba el email y la contraseña entrando en https://my.pcloud.com", file=sys.stderr)
+            print(" - Si tienes el doble factor (2FA) activado o el email sin verificar, "
+                  "la API también rechaza el login", file=sys.stderr)
+            print(" - Repite con ANALIZADOR_CLOUD_DEBUG=1 para ver cada respuesta en "
+                  f"{cloud.config_dir()}/nube_debug.log", file=sys.stderr)
+            print(" - O elige Koofr (opción 1): 10 GB gratis y login por WebDAV fiable", file=sys.stderr)
+            return 1
+        path = cloud.save_config({"user": email.strip().lower(), "auth": client.auth, "api": client.api})
+        print(f"\nLogin correcto en {client.api}.")
+        print(f"Sesión guardada en {path}: las grabaciones ya se subirán solas.")
+        return 0
+
+    client = webdav.Webdav(url=url, user=email, password=password)
+    print(f"Probando el login en {servicio} ({url})...")
     try:
-        client.login(email, password)
-    except cloud.PCloudError as error:
-        print(f"\nFALLO ({error.code}): {error}", file=sys.stderr)
+        client.check()
+    except webdav.WebdavError as error:
+        print(f"\nFALLO: {error}", file=sys.stderr)
         if client.attempts:
             print("\nIntentos realizados:", file=sys.stderr)
             for attempt in client.attempts:
-                print(f"  {attempt['host']} {attempt['method']} /{attempt['endpoint']} "
-                      f"-> {attempt['code']} {attempt['error']}", file=sys.stderr)
+                estado = "ok" if attempt["ok"] else "fallo"
+                print(f"  {attempt['method']} {attempt['url']} -> {estado} "
+                      f"{attempt['status']} {attempt['error']}", file=sys.stderr)
         print("\nPistas:", file=sys.stderr)
-        print(" - Comprueba el email y la contraseña entrando en https://my.pcloud.com", file=sys.stderr)
-        print(" - Si tienes el doble factor (2FA) activado o el email sin verificar, "
-              "la API también rechaza el login", file=sys.stderr)
+        if opcion == "1":
+            print(" - Koofr exige una contraseña de aplicación (NO la de la cuenta):", file=sys.stderr)
+            print("   koofr.com > Preferencias > Contraseñas > Generate new password", file=sys.stderr)
+        if opcion == "2":
+            print(" - Yandex exige una contraseña de aplicación (NO la de la cuenta):", file=sys.stderr)
+            print("   id.yandex.com > Seguridad > Contraseñas de aplicación > WebDAV", file=sys.stderr)
+        if opcion == "4":
+            print(" - Revisa la URL: normalmente https://servidor/remote.php/dav/files/USUARIO", file=sys.stderr)
+            print(" - Algunos servidores exigen una contraseña de aplicación", file=sys.stderr)
         print(" - Repite con ANALIZADOR_CLOUD_DEBUG=1 para ver cada respuesta en "
               f"{cloud.config_dir()}/nube_debug.log", file=sys.stderr)
         return 1
-    path = cloud.save_config({"user": email.strip().lower(), "auth": client.auth, "api": client.api})
-    print(f"\nLogin correcto en {client.api}.")
-    print(f"Sesión guardada en {path}: las grabaciones ya se subirán solas.")
+    except OSError as error:
+        print(f"\nFALLO: sin conexión: {error}", file=sys.stderr)
+        return 1
+    path = cloud.save_config({"tipo": "webdav", "user": email.strip(), "password": password, "url": url})
+    print(f"\nLogin correcto en {servicio}.")
+    print(f"Credenciales guardadas en {path}: las grabaciones ya se subirán solas.")
     return 0
 
 

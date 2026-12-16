@@ -39,7 +39,7 @@ network scanning runs in the background every 10 s so the UI never freezes.
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence and duration |
 | `b` | In EXPORT: start / stop recording |
-| `n` | In EXPORT: sign in to the pCloud cloud |
+| `n` | In EXPORT: choose your cloud (Koofr, Yandex, pCloud or Nextcloud) |
 | `m` | In EXPORT: upload analyses to the cloud now |
 | `q` | Quit |
 
@@ -68,28 +68,29 @@ Lite) and uses plain characters.
 | `analizador --dest both` | Recording destination: `humano`, `ia` or `ambos` |
 | `analizador --prefix night` | Prefix for recording files |
 
-## Cloud: keep your analyses in pCloud (free)
+## Cloud: keep your analyses in your cloud (free)
 
 Files are saved in the directory where you launch the program. With a free
-pCloud account (10 GB) they can also be uploaded automatically:
+cloud account they can also be uploaded automatically:
 
+- **Services**: [Koofr](https://app.koofr.net) (10 GB, recommended),
+  [Yandex Disk](https://disk.yandex.com) (5 GB), pCloud (10 GB) or any
+  Nextcloud server — all via the standard WebDAV protocol (plus the pCloud
+  API). Koofr and Yandex require an **app password** generated in their web
+  settings (Koofr: Preferences > Passwords).
 - **Sign in**: recommended way from the terminal, with full diagnostics:
-  `analizador --nube-test email@pcloud.com` (asks for the password; on success
-  it saves the session). If it fails it prints every login attempt (endpoint,
-  host, error code). Also from the UI: tab `4` (EXPORT), key `n`.
-  The session (token only) is stored in `~/.config/analizador/nube.json` with
-  mode 600; the password is never written to disk.
-- **Debugging**: `ANALIZADOR_CLOUD_DEBUG=1` writes a detailed log to
-  `~/.config/analizador/nube_debug.log`. Note that pCloud removed digest
-  authentication in late 2026; analizador logs in with the plain password over
-  HTTPS (same as the official SDKs). If every attempt returns code 2000, check
-  your account at my.pcloud.com (two-factor auth or unverified email will
-  block API logins).
+  `analizador --nube-test email@example.com` (asks for the service and the
+  password; on success it saves the credentials). If it fails it prints every
+  login attempt (method, URL, HTTP status). Also from the UI: tab `4`
+  (EXPORT), key `n`. Credentials are stored in
+  `~/.config/analizador/nube.json` with mode 600.
 - **Automatic**: when a recording stops (with `b`, with `q` or when the
   duration is reached) the `.jsonl`, `.txt` and `_resumen.json` files are
-  uploaded to your pCloud.
+  uploaded to your cloud.
 - **Manual**: key `m` in EXPORT, or `analizador --upload file...` from the
   terminal.
+- **Debugging**: `ANALIZADOR_CLOUD_DEBUG=1` writes a detailed log to
+  `~/.config/analizador/nube_debug.log`.
 
 ## Data sources
 

@@ -40,7 +40,7 @@ interfaz no se congele.
 | `+` / `-` | Más o menos velocidad de refresco |
 | `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración |
 | `b` | En EXPORTAR: empezar o parar la grabación |
-| `n` | En EXPORTAR: iniciar sesión en la nube pCloud |
+| `n` | En EXPORTAR: elegir tu nube (Koofr, Yandex, pCloud o Nextcloud) |
 | `m` | En EXPORTAR: subir los análisis a la nube ahora |
 | `q` | Salir |
 
@@ -69,29 +69,29 @@ OS Lite) y usa solo caracteres ASCII en la consola.
 | `analizador --dest ambos` | Destino de la grabación: `humano`, `ia` o `ambos` |
 | `analizador --prefix noche` | Prefijo de los ficheros de grabación |
 
-## Nube: guardar los análisis en pCloud (gratis)
+## Nube: guardar los análisis en tu nube (gratis)
 
 Los ficheros se guardan en el directorio desde el que lanzas el programa.
-Además, con una cuenta gratuita de pCloud (10 GB) se pueden subir solos:
+Además, con una cuenta gratuita de nube se pueden subir solos:
 
+- **Servicios**: [Koofr](https://app.koofr.net) (10 GB, recomendada),
+  [Yandex Disk](https://disk.yandex.com) (5 GB), pCloud (10 GB) o cualquier
+  servidor Nextcloud — todos por el protocolo estándar WebDAV (más la API de
+  pCloud). Koofr y Yandex exigen una **contraseña de aplicación** generada en
+  su web (Koofr: Preferencias > Contraseñas).
 - **Entrar**: forma recomendada desde la terminal, con diagnóstico completo:
-  `analizador --nube-test email@pcloud.com` (pide la contraseña; si es correcta
-  guarda la sesión). Si falla muestra cada intento de login (endpoint, host,
-  código de error). También desde la interfaz: pestaña `4` (EXPORTAR), tecla
-  `n`. La sesión (solo el token) se guarda en
-  `~/.config/analizador/nube.json` con permisos 600; la contraseña nunca se
-  guarda en disco.
-- **Depuración**: con `ANALIZADOR_CLOUD_DEBUG=1` se escribe un log detallado
-  en `~/.config/analizador/nube_debug.log`. Ojo: pCloud retiró la
-  autenticación por digest a finales de 2026; analizador entra con la
-  contraseña plana por HTTPS (igual que los SDK oficiales). Si todos los
-  intentos devuelven código 2000, revisa tu cuenta en my.pcloud.com (el 2FA o
-  un email sin verificar bloquean los logins por API).
+  `analizador --nube-test email@ejemplo.com` (pregunta el servicio y la
+  contraseña; si es correcta guarda las credenciales). Si falla muestra cada
+  intento de login (método, URL, código HTTP). También desde la interfaz:
+  pestaña `4` (EXPORTAR), tecla `n`. Las credenciales se guardan en
+  `~/.config/analizador/nube.json` con permisos 600.
 - **Automático**: al parar una grabación (con `b`, con `q` o al cumplirse la
   duración) los ficheros `.jsonl`, `.txt` y `_resumen.json` se suben a tu
-  pCloud.
+  nube.
 - **Manual**: tecla `m` en EXPORTAR, o `analizador --upload fichero...`
   desde la terminal.
+- **Depuración**: con `ANALIZADOR_CLOUD_DEBUG=1` se escribe un log detallado
+  en `~/.config/analizador/nube_debug.log`.
 
 ## Origen de los datos
 

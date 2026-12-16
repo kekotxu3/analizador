@@ -23,7 +23,8 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, USER  # noqa: E402
+from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, USER
+from mock_webdav import MockWebdavServer, PASSWORD as WDAV_PASSWORD, USER as WDAV_USER  # noqa: E402
 COLS, ROWS = 80, 24
 WORKDIR = tempfile.mkdtemp(prefix="analizador_tui_")
 
@@ -176,7 +177,8 @@ class TestTuiIntegration(unittest.TestCase):
             }
             keys = [
                 ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
-                ("formulario nube", b"n", "NUBE \u00b7 PCLOUD"),
+                ("formulario nube", b"n", "ELIGE EL SERVICIO"),
+                ("elegir pcloud", b"3", "NUBE \u00b7 PCLOUD"),
                 ("email", USER.encode(), None),
                 ("campo contrase\u00f1a", b"\r", None),
                 ("contrase\u00f1a", PASSWORD.encode(), None),
@@ -204,7 +206,8 @@ class TestTuiIntegration(unittest.TestCase):
             }
             keys = [
                 ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
-                ("formulario nube", b"n", "NUBE \u00b7 PCLOUD"),
+                ("formulario nube", b"n", "ELIGE EL SERVICIO"),
+                ("elegir pcloud", b"3", "NUBE \u00b7 PCLOUD"),
                 ("email", USER.encode(), None),
                 ("campo contrase\u00f1a", b"\r", None),
                 ("contrase\u00f1a con \u00f1", PASSWORD_N.encode(), None),
@@ -214,6 +217,34 @@ class TestTuiIntegration(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             self.assertIn("Nube configurada: " + USER, frames["entrar"])
             self.assertEqual(server.login_attempts[-1].get("password"), PASSWORD_N)
+
+    def test_cloud_login_koofr_webdav_and_auto_upload(self):
+        # Nueva nube por defecto: Koofr vía WebDAV (contraseña de aplicación).
+        with MockWebdavServer() as server:
+            env = {
+                "ANALIZADOR_KOOFR_DAV": server.url,
+                "ANALIZADOR_CONFIG_DIR": os.path.join(WORKDIR, "cfg_koofr"),
+            }
+            keys = [
+                ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
+                ("men\u00fa servicio", b"n", "ELIGE EL SERVICIO"),
+                ("elegir koofr", b"\r", "NUBE \u00b7 KOOFR"),
+                ("email", WDAV_USER.encode(), None),
+                ("campo contrase\u00f1a", b"\r", None),
+                ("contrase\u00f1a con \u00f1", WDAV_PASSWORD.encode(), None),
+                ("entrar", b"\r", "Nube configurada: " + WDAV_USER),
+                ("grabar", b"b", "GRABANDO"),
+                ("parar y subir", b"b", "Subido a la nube"),
+            ]
+            frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
+            self.assertEqual(exit_code, 0)
+            config = json.load(open(os.path.join(WORKDIR, "cfg_koofr", "nube.json"), encoding="utf-8"))
+            self.assertEqual(config["tipo"], "webdav")
+            self.assertEqual(config["user"], WDAV_USER)
+            self.assertEqual(config["password"], WDAV_PASSWORD)
+            subidos = [path for path in server.files]
+            self.assertTrue(any(path.endswith(".jsonl") for path in subidos), subidos)
+            self.assertTrue(any(path.endswith("_resumen.json") for path in subidos), subidos)
 
     def test_cloud_login_non_ascii_password_posix_locale(self):
         # Regresión del entorno real de Raspbian Lite: sin locale UTF-8, la TUI
@@ -228,7 +259,8 @@ class TestTuiIntegration(unittest.TestCase):
             }
             keys = [
                 ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
-                ("formulario nube", b"n", "NUBE \u00b7 PCLOUD"),
+                ("formulario nube", b"n", "ELIGE EL SERVICIO"),
+                ("elegir pcloud", b"3", "NUBE \u00b7 PCLOUD"),
                 ("email", USER.encode(), None),
                 ("campo contrase\u00f1a", b"\r", None),
                 ("contrase\u00f1a con \u00f1", PASSWORD_N.encode(), None),

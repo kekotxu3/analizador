@@ -34,7 +34,11 @@ def load_config():
             data = json.load(handle)
     except (OSError, ValueError):
         return None
-    if isinstance(data, dict) and data.get("auth") and data.get("user"):
+    if not isinstance(data, dict) or not data.get("user"):
+        return None
+    if data.get("tipo") == "webdav" and data.get("password") and data.get("url"):
+        return data
+    if data.get("auth"):
         return data
     return None
 
@@ -228,17 +232,25 @@ def client_from_config(config=None):
     config = config if config is not None else load_config()
     if not config:
         return None
+    if config.get("tipo") == "webdav":
+        from .webdav import Webdav
+
+        return Webdav(url=config["url"], user=config["user"], password=config["password"])
     return PCloud(api=config.get("api"), auth=config["auth"])
 
 
 def upload_files(paths, folderid=0):
     """Sube ficheros con la sesión guardada; devuelve (subidos, errores)."""
-    client = client_from_config()
-    if client is None:
+    config = load_config()
+    if not config:
         return [], ["No hay sesión de nube configurada"]
+    client = client_from_config(config)
     uploaded, errors = [], []
     for path in paths:
         try:
+            if config.get("tipo") == "webdav":
+                uploaded.append(client.upload(path))
+                continue
             data = client.upload(path, folderid=folderid)
             names = [
                 item.get("name")
@@ -246,6 +258,6 @@ def upload_files(paths, folderid=0):
                 if isinstance(item, dict)
             ]
             uploaded.append(names[0] if names else os.path.basename(path))
-        except (PCloudError, OSError) as error:
+        except Exception as error:  # PCloudError, WebdavError, OSError...
             errors.append(f"{os.path.basename(path)}: {error}")
     return uploaded, errors

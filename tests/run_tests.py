@@ -14,10 +14,11 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-from analizador import cloud, export, scanner  # noqa: E402
+from analizador import cloud, export, scanner, webdav  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, USER  # noqa: E402
+from mock_webdav import MockWebdavServer, PASSWORD as WDAV_PASSWORD, USER as WDAV_USER  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
 from analizador.ui import Tui, auto_range, graph_lines, histogram, quality_from_signal  # noqa: E402
@@ -580,14 +581,16 @@ class TestCloud(unittest.TestCase):
 
         from analizador import cli
 
-        original = cli.getpass.getpass
+        original_getpass, original_input = cli.getpass.getpass, __builtins__.input
         cli.getpass.getpass = lambda *a: PASSWORD
+        __builtins__.input = lambda *a: "3"  # elige pCloud en el menú de servicio
         try:
             buffer = io.StringIO()
             with contextlib.redirect_stdout(buffer):
                 code = cli.main(["--nube-test", USER])
         finally:
-            cli.getpass.getpass = original
+            cli.getpass.getpass = original_getpass
+            __builtins__.input = original_input
         self.assertEqual(code, 0)
         self.assertIn("Login correcto", buffer.getvalue())
         config = cloud.load_config()
@@ -646,6 +649,96 @@ class TestCloud(unittest.TestCase):
         self.assertIn("Nube sin configurar", buffer.getvalue())
 
 
+class TestWebdav(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="webdav_test_")
+        self._old_cfg = os.environ.get("ANALIZADOR_CONFIG_DIR")
+        os.environ["ANALIZADOR_CONFIG_DIR"] = os.path.join(self.tmp, "cfg")
+
+    def tearDown(self):
+        if self._old_cfg is None:
+            os.environ.pop("ANALIZADOR_CONFIG_DIR", None)
+        else:
+            os.environ["ANALIZADOR_CONFIG_DIR"] = self._old_cfg
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_check_ok(self):
+        with MockWebdavServer() as server:
+            client = webdav.Webdav(url=server.url, user=WDAV_USER, password=WDAV_PASSWORD)
+            self.assertTrue(client.check())
+
+    def test_check_wrong_password_rejected(self):
+        with MockWebdavServer() as server:
+            client = webdav.Webdav(url=server.url, user=WDAV_USER, password="mala")
+            with self.assertRaises(webdav.WebdavError) as ctx:
+                client.check()
+            self.assertEqual(ctx.exception.status, 401)
+            self.assertIn("contraseña de aplicación", str(ctx.exception))
+
+    def test_upload_creates_folder_and_puts_content(self):
+        with MockWebdavServer() as server:
+            client = webdav.Webdav(url=server.url, user=WDAV_USER, password=WDAV_PASSWORD)
+            ruta = os.path.join(self.tmp, "analizador_serie_1.txt")
+            with open(ruta, "w", encoding="utf-8") as handle:
+                handle.write("datos de prueba")
+            name = client.upload(ruta)
+            self.assertEqual(name, "analizador_serie_1.txt")
+            self.assertIn(f"{server.url}/analizador", server.folders)
+            stored = server.files[f"{server.url}/analizador/analizador_serie_1.txt"]
+            self.assertEqual(stored.decode("utf-8"), "datos de prueba")
+
+    def test_config_roundtrip_and_upload_files(self):
+        with MockWebdavServer() as server:
+            cloud.save_config({"tipo": "webdav", "user": WDAV_USER,
+                               "password": WDAV_PASSWORD, "url": server.url})
+            mode = os.stat(cloud.config_path()).st_mode & 0o777
+            self.assertEqual(mode, 0o600)
+            client = cloud.client_from_config()
+            self.assertIsInstance(client, webdav.Webdav)
+            ruta = os.path.join(self.tmp, "analizador_20260101_000000.json")
+            with open(ruta, "w", encoding="utf-8") as handle:
+                handle.write("{}")
+            uploaded, errors = cloud.upload_files([ruta])
+            self.assertEqual(uploaded, ["analizador_20260101_000000.json"])
+            self.assertEqual(errors, [])
+            self.assertIn(f"{server.url}/analizador/analizador_20260101_000000.json", server.files)
+
+    def test_upload_files_without_config(self):
+        uploaded, errors = cloud.upload_files(["/no/existe.txt"])
+        self.assertEqual(uploaded, [])
+        self.assertTrue(errors and "No hay sesi" in errors[0])
+
+    def test_cli_nube_test_koofr_saves_config(self):
+        import contextlib
+        import io
+
+        from analizador import cli
+
+        with MockWebdavServer() as server:
+            self._old_koofr = os.environ.get("ANALIZADOR_KOOFR_DAV")
+            os.environ["ANALIZADOR_KOOFR_DAV"] = server.url
+            respuestas = iter(["1", WDAV_USER])
+            original_getpass, original_input = cli.getpass.getpass, __builtins__.input
+            cli.getpass.getpass = lambda *a: WDAV_PASSWORD
+            __builtins__.input = lambda *a: next(respuestas)
+            try:
+                buffer = io.StringIO()
+                with contextlib.redirect_stdout(buffer):
+                    code = cli.main(["--nube-test"])
+            finally:
+                cli.getpass.getpass = original_getpass
+                __builtins__.input = original_input
+                if self._old_koofr is None:
+                    os.environ.pop("ANALIZADOR_KOOFR_DAV", None)
+                else:
+                    os.environ["ANALIZADOR_KOOFR_DAV"] = self._old_koofr
+            self.assertEqual(code, 0)
+            self.assertIn("Login correcto en Koofr", buffer.getvalue())
+            config = cloud.load_config()
+            self.assertEqual(config["tipo"], "webdav")
+            self.assertEqual(config["url"], server.url)
+
+
 @unittest.skipIf(shutil.which("dpkg-deb") is None, "requiere dpkg-deb (Linux/Debian)")
 class TestAptRepo(unittest.TestCase):
     """El repo APT (Packages/Release) debe describir bien los .deb."""
@@ -695,6 +788,96 @@ class TestAptRepo(unittest.TestCase):
         self.assertIn("Packages", release)
         self.assertIn(f"analizador_{self.version}_all.deb", release)
         self.assertIn("Architectures: all", release)
+
+class TestWebdav(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="webdav_test_")
+        self._old_cfg = os.environ.get("ANALIZADOR_CONFIG_DIR")
+        os.environ["ANALIZADOR_CONFIG_DIR"] = os.path.join(self.tmp, "cfg")
+
+    def tearDown(self):
+        if self._old_cfg is None:
+            os.environ.pop("ANALIZADOR_CONFIG_DIR", None)
+        else:
+            os.environ["ANALIZADOR_CONFIG_DIR"] = self._old_cfg
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_check_ok(self):
+        with MockWebdavServer() as server:
+            client = webdav.Webdav(url=server.url, user=WDAV_USER, password=WDAV_PASSWORD)
+            self.assertTrue(client.check())
+
+    def test_check_wrong_password_rejected(self):
+        with MockWebdavServer() as server:
+            client = webdav.Webdav(url=server.url, user=WDAV_USER, password="mala")
+            with self.assertRaises(webdav.WebdavError) as ctx:
+                client.check()
+            self.assertEqual(ctx.exception.status, 401)
+            self.assertIn("contraseña de aplicación", str(ctx.exception))
+
+    def test_upload_creates_folder_and_puts_content(self):
+        with MockWebdavServer() as server:
+            client = webdav.Webdav(url=server.url, user=WDAV_USER, password=WDAV_PASSWORD)
+            ruta = os.path.join(self.tmp, "analizador_serie_1.txt")
+            with open(ruta, "w", encoding="utf-8") as handle:
+                handle.write("datos de prueba")
+            name = client.upload(ruta)
+            self.assertEqual(name, "analizador_serie_1.txt")
+            self.assertIn(f"{server.url}/analizador", server.folders)
+            stored = server.files[f"{server.url}/analizador/analizador_serie_1.txt"]
+            self.assertEqual(stored.decode("utf-8"), "datos de prueba")
+
+    def test_config_roundtrip_and_upload_files(self):
+        with MockWebdavServer() as server:
+            cloud.save_config({"tipo": "webdav", "user": WDAV_USER,
+                               "password": WDAV_PASSWORD, "url": server.url})
+            mode = os.stat(cloud.config_path()).st_mode & 0o777
+            self.assertEqual(mode, 0o600)
+            client = cloud.client_from_config()
+            self.assertIsInstance(client, webdav.Webdav)
+            ruta = os.path.join(self.tmp, "analizador_20260101_000000.json")
+            with open(ruta, "w", encoding="utf-8") as handle:
+                handle.write("{}")
+            uploaded, errors = cloud.upload_files([ruta])
+            self.assertEqual(uploaded, ["analizador_20260101_000000.json"])
+            self.assertEqual(errors, [])
+            self.assertIn(f"{server.url}/analizador/analizador_20260101_000000.json", server.files)
+
+    def test_upload_files_without_config(self):
+        uploaded, errors = cloud.upload_files(["/no/existe.txt"])
+        self.assertEqual(uploaded, [])
+        self.assertTrue(errors and "No hay sesi" in errors[0])
+
+    def test_cli_nube_test_koofr_saves_config(self):
+        import contextlib
+        import io
+
+        from analizador import cli
+
+        with MockWebdavServer() as server:
+            self._old_koofr = os.environ.get("ANALIZADOR_KOOFR_DAV")
+            os.environ["ANALIZADOR_KOOFR_DAV"] = server.url
+            respuestas = iter(["1", WDAV_USER])
+            original_getpass, original_input = cli.getpass.getpass, __builtins__.input
+            cli.getpass.getpass = lambda *a: WDAV_PASSWORD
+            __builtins__.input = lambda *a: next(respuestas)
+            try:
+                buffer = io.StringIO()
+                with contextlib.redirect_stdout(buffer):
+                    code = cli.main(["--nube-test"])
+            finally:
+                cli.getpass.getpass = original_getpass
+                __builtins__.input = original_input
+                if self._old_koofr is None:
+                    os.environ.pop("ANALIZADOR_KOOFR_DAV", None)
+                else:
+                    os.environ["ANALIZADOR_KOOFR_DAV"] = self._old_koofr
+            self.assertEqual(code, 0)
+            self.assertIn("Login correcto en Koofr", buffer.getvalue())
+            config = cloud.load_config()
+            self.assertEqual(config["tipo"], "webdav")
+            self.assertEqual(config["url"], server.url)
+
 
 @unittest.skipIf(shutil.which("dpkg-deb") is None, "requiere dpkg-deb (Linux/Debian)")
 class TestDeb(unittest.TestCase):

@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "analizador"
-version = "0.3.7"
+version = "0.4.0"
 description = "Terminal Wi-Fi monitor like wavemon: TUI with dBm chart, periodic recording and export for humans (TXT) and AI (JSON) / Monitor Wi-Fi estilo wavemon para la terminal"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "MIT" }
 keywords = [
-    "wifi", "wavemon", "monitor", "redes", "cli", "raspberry-pi", "raspberry",
+    "wifi", "wavemon", "webdav", "koofr", "nextcloud", "yandex disk", "monitor", "redes", "cli", "raspberry-pi", "raspberry",
     "terminal", "tui", "curses", "wireless", "signal-strength", "iw",
     "network-monitor", "wifi-scanner", "ssh", "linux", "wifi-analyzer",
 ]

@@ -94,7 +94,7 @@ analizador        # full TUI — this is all you need
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence, duration |
 | `b` | In EXPORT: start / stop recording |
-| `n` | In EXPORT: sign in to pCloud cloud (free) |
+| `n` | In EXPORT: choose your cloud (Koofr, Yandex, pCloud or Nextcloud) |
 | `m` | In EXPORT: upload analyses to the cloud now |
 | `q` | Quit |
 
@@ -121,25 +121,30 @@ sudo analizador --record 0 --every 10 --dest ia --prefix night   # until Ctrl+C
 
 `--txt`, `--json`, `--save prefix`, `--save-txt f.txt`, `--save-json f.json`, `--list-interfaces`, `--demo` (fake data, no hardware needed).
 
-## Cloud upload (pCloud, free)
+## Cloud upload (free: Koofr, Yandex, pCloud or Nextcloud)
 
 Analyses are saved in the directory where you launch the program
 (`analizador_*.txt/json` and `analizador_serie_*`). To also keep them in the
 cloud, hands-free:
 
-1. Create a free account at [pcloud.com](https://www.pcloud.com) (10 GB free).
+1. Create a free account: [Koofr](https://app.koofr.net) (10 GB,
+   **recommended**), [Yandex Disk](https://disk.yandex.com) (5 GB),
+   [pCloud](https://www.pcloud.com) (10 GB) or any Nextcloud server.
+   With Koofr/Yandex, generate an **app password** in their web settings
+   (Koofr: Preferences > Passwords) and use it as the password.
 2. Configure the login from the terminal (recommended, with full diagnostics):
 
 ```bash
-sudo analizador --nube-test your@email.com   # asks for the password, saves the session
+sudo analizador --nube-test your@email.com   # asks for the service and password
 ```
 
-   If it fails, it prints every login attempt made (endpoint, host, error code)
+   If it fails, it prints every login attempt made (method, URL, HTTP status)
    so the exact cause is visible. You can also do it from the UI: run
    `sudo analizador`, go to tab `4` (EXPORT) and press `n`.
-3. On success the session is saved (only the token, never the password, in
-   `~/.config/analizador/nube.json` with mode 600).
-4. From then on, **every recording uploads itself** to your pCloud when it
+3. On success the credentials are stored in `~/.config/analizador/nube.json`
+   with mode 600 (for pCloud only the session token is stored, never the
+   password).
+4. From then on, **every recording uploads itself** to your cloud when it
    stops (also if you quit with `q` mid-recording). The `m` key uploads the
    latest files on demand, and from the terminal:
 
@@ -148,15 +153,11 @@ sudo analizador --upload analizador_serie_20250101_130000.txt
 sudo analizador --record 600 --every 5 --upload   # record and upload when done
 ```
 
-Why pCloud and not MEGA? pCloud's official API supports username+password
-login and works with the Python standard library (zero dependencies); MEGA
-requires its own cryptography and its Python libraries are unmaintained.
-
-> Note: pCloud removed digest authentication in late 2026 (security incident);
-> analizador logs in with the plain password over HTTPS, exactly like the
-> official SDKs. Run `analizador --nube-test` if you need to debug a login
-> failure, and set `ANALIZADOR_CLOUD_DEBUG=1` to write a detailed log to
-> `~/.config/analizador/nube_debug.log`.
+Koofr, Yandex and Nextcloud use the standard WebDAV protocol (basic auth over
+HTTPS), which is stable and does not depend on vendor APIs that change over
+time — pCloud retired its digest authentication in late 2026, which broke
+every third-party client. Set `ANALIZADOR_CLOUD_DEBUG=1` to write a detailed
+log to `~/.config/analizador/nube_debug.log`.
 
 ## Where the data comes from
 

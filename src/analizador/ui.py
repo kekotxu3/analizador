@@ -8,6 +8,7 @@ import threading
 import time
 
 from . import cloud
+from . import webdav
 from .export import default_paths, save_json, save_txt
 from .recorder import RecordingConfig, Recorder
 
@@ -216,7 +217,7 @@ class Tui:
 
     def upload_to_cloud(self, files=None):
         if not cloud.load_config():
-            self.message = "Nube sin configurar: pulsa n para entrar con tu cuenta"
+            self.message = "Nube sin configurar: pulsa n y elige Koofr, Yandex, pCloud o Nextcloud"
             return
         files = files if files is not None else self._recordable_files() or self._recent_files()
         if not files:
@@ -238,41 +239,90 @@ class Tui:
         if cloud.load_config() and paths:
             self.upload_to_cloud(self._recordable_files(paths))
 
-    def cloud_login_form(self, screen):
+    def _choose_provider(self, screen):
+        """Menú para elegir la nube; devuelve la clave del servicio o None."""
         max_y, max_x = screen.getmaxyx()
-        height, width = 9, min(62, max_x - 2)
+        providers = [
+            ("koofr", "Koofr (10 GB gratis) — recomendada"),
+            ("yandex", "Yandex Disk (5 GB gratis)"),
+            ("pcloud", "pCloud (10 GB gratis)"),
+            ("nextcloud", "Nextcloud (tu servidor o el de un proveedor)"),
+        ]
+        height, width = 9, min(56, max_x - 2)
         window = curses.newwin(height, width, max(0, (max_y - height) // 2), max(0, (max_x - width) // 2))
         window.keypad(True)
-        labels = ["Email      : ", "Contraseña : "]
-        fields = ["", ""]
+        selected = 0
+        screen.nodelay(False)
+        try:
+            while True:
+                window.erase()
+                window.border()
+                window.addstr(0, 2, " NUBE · ELIGE EL SERVICIO ", curses.A_BOLD)
+                window.addstr(2, 2, "Todas gratuitas; los datos se suben al parar la grabación")
+                for index, (key, label) in enumerate(providers):
+                    attr = curses.A_REVERSE if index == selected else curses.A_NORMAL
+                    window.addstr(3 + index, 3, ("* " if index == selected else "  ") + label, attr)
+                window.addstr(height - 2, 2, "Cursores: mover · Intro: elegir · Esc: cancelar")
+                window.refresh()
+                ch = window.get_wch()
+                if isinstance(ch, str):
+                    if ch == "\x1b":
+                        return None
+                    if ch in ("\n", "\r"):
+                        return providers[selected][0]
+                    if ch == "\t":
+                        selected = (selected + 1) % len(providers)
+                    elif ch in ("1", "2", "3", "4"):
+                        return providers[int(ch) - 1][0]
+                elif ch in (curses.KEY_UP,):
+                    selected = (selected - 1) % len(providers)
+                elif ch in (curses.KEY_DOWN, 9):
+                    selected = (selected + 1) % len(providers)
+                elif ch in (10, 13, curses.KEY_ENTER):
+                    return providers[selected][0]
+                elif ch == 27:
+                    return None
+        finally:
+            screen.nodelay(True)
+
+    def _ask_fields(self, screen, title, hint, labels):
+        """Formulario modal con get_wch (soporta ñ/acentos); devuelve lista o None."""
+        max_y, max_x = screen.getmaxyx()
+        height = 6 + len(labels) + len(hint.split("\n"))
+        width = min(62, max_x - 2)
+        window = curses.newwin(height, width, max(0, (max_y - height) // 2), max(0, (max_x - width) // 2))
+        window.keypad(True)
+        fields = [""] * len(labels)
         focus = 0
         screen.nodelay(False)
         try:
             while True:
                 window.erase()
                 window.border()
-                window.addstr(0, 2, " NUBE · PCLOUD (cuenta gratuita) ", curses.A_BOLD)
-                window.addstr(2, 2, "Email y contraseña de pcloud.com (10 GB gratis)")
+                window.addstr(0, 2, f" {title} ", curses.A_BOLD)
+                row = 2
+                for line in hint.split("\n"):
+                    window.addstr(row, 2, line[: width - 4])
+                    row += 1
+                row += 1
                 for index, label in enumerate(labels):
-                    shown = "*" * len(fields[index]) if index == 1 else fields[index]
+                    shown = "*" * len(fields[index]) if index == len(labels) - 1 else fields[index]
                     attr = curses.A_REVERSE if index == focus else curses.A_NORMAL
-                    window.addstr(4 + index, 2, label, curses.A_BOLD)
-                    window.addstr(4 + index, 2 + len(label), shown + "_", attr)
-                window.addstr(7, 2, "Intro: aceptar · Tab: cambiar campo · Esc: cancelar")
+                    window.addstr(row + index, 2, label, curses.A_BOLD)
+                    window.addstr(row + index, 2 + len(label), shown + "_", attr)
+                window.addstr(height - 2, 2, "Intro: aceptar · Tab: cambiar campo · Esc: cancelar")
                 window.refresh()
                 # get_wch devuelve el carácter Unicode completo (str); con getch()
-                # una contraseña con ñ/acentos llegaba partida en bytes (mojibake)
-                # y pCloud rechazaba el login con credenciales correctas.
+                # una contraseña con ñ/acentos llegaba partida en bytes (mojibake).
                 ch = window.get_wch()
                 if isinstance(ch, str):
                     if ch == "\x1b":
-                        self.message = "Configuración de la nube cancelada"
-                        return
+                        return None
                     if ch in ("\n", "\r"):
                         if focus < len(fields) - 1:
                             focus += 1
                             continue
-                        break
+                        return fields
                     if ch == "\t":
                         focus = (focus + 1) % len(fields)
                         continue
@@ -288,33 +338,96 @@ class Tui:
                         if focus < len(fields) - 1:
                             focus += 1
                         else:
-                            break
+                            return fields
                     elif ch in (curses.KEY_BACKSPACE, 8, 127, 263):
                         fields[focus] = fields[focus][:-1]
                     elif ch == 27:
-                        self.message = "Configuración de la nube cancelada"
-                        return
+                        return None
         finally:
             screen.nodelay(True)
-        email, password = fields[0].strip(), fields[1]
-        if not email or not password:
-            self.message = "Faltan el email o la contraseña"
+
+    def cloud_login_form(self, screen):
+        self.message = "Configuración de la nube cancelada"
+        provider = self._choose_provider(screen)
+        if provider is None:
             return
-        client = cloud.PCloud()
+        if provider == "koofr":
+            fields = self._ask_fields(
+                screen, "NUBE · KOOFR (10 GB gratis)",
+                "Cuenta gratuita en koofr.com. La contraseña es una\n"
+                "contraseña de aplicación: koofr.com > Preferencias > Contraseñas.",
+                ["Email             : ", "Contraseña app    : "],
+            )
+        elif provider == "yandex":
+            fields = self._ask_fields(
+                screen, "NUBE · YANDEX DISK (5 GB gratis)",
+                "Contraseña de aplicación: id.yandex.com > Seguridad >\n"
+                "Contraseñas de aplicación (para WebDAV).",
+                ["Email             : ", "Contraseña app    : "],
+            )
+        elif provider == "nextcloud":
+            fields = self._ask_fields(
+                screen, "NUBE · NEXTCLOUD",
+                "URL del servidor WebDAV, por ejemplo:\n"
+                "https://tu-servidor/remote.php/dav/files/USUARIO",
+                ["Servidor WebDAV   : ", "Email o usuario   : ", "Contraseña        : "],
+            )
+        else:
+            fields = self._ask_fields(
+                screen, "NUBE · PCLOUD (cuenta gratuita)",
+                "Email y contraseña de pcloud.com (10 GB gratis).\n"
+                "Si falla, prueba con 'analizador --nube-test'.",
+                ["Email             : ", "Contraseña        : "],
+            )
+        if fields is None:
+            return
+        values = [field.strip() for field in fields]
+        if provider == "nextcloud":
+            url, email, password = values[0], values[1], fields[2]
+            if not url or not email or not password:
+                self.message = "Faltan el servidor, el email o la contraseña"
+                return
+            if not url.startswith("http"):
+                self.message = "El servidor debe empezar por https://"
+                return
+            url = url.rstrip("/")
+        else:
+            email, password = values[0], fields[1]
+            if not email or not password:
+                self.message = "Faltan el email o la contraseña"
+                return
+            url = {"koofr": webdav.koofr_url(), "yandex": webdav.yandex_url()}.get(provider)
+        if provider == "pcloud":
+            client = cloud.PCloud()
+            try:
+                client.login(email, password)
+            except cloud.PCloudError as error:
+                if error.code == 2000:
+                    self.message = "pCloud rechazó el login: ejecuta 'analizador --nube-test' para ver el motivo"
+                elif error.code == 4000:
+                    self.message = "Demasiados intentos: espera unos minutos y prueba otra vez"
+                else:
+                    self.message = f"No se pudo entrar en la nube: {error}"
+                return
+            except OSError as error:
+                self.message = f"Sin conexión con pCloud: {error}"
+                return
+            cloud.save_config({"user": email, "auth": client.auth, "api": client.api})
+            self.message = f"Nube configurada: {email} (pCloud)"
+            return
+        client = webdav.Webdav(url=url, user=email, password=password)
         try:
-            data = client.login(email, password)
-        except cloud.PCloudError as error:
-            if error.code == 2000:
-                self.message = "pCloud rechazó el login: ejecuta 'analizador --nube-test' para ver el motivo"
-            elif error.code == 4000:
-                self.message = "Demasiados intentos: espera unos minutos y prueba otra vez"
+            client.check()
+        except webdav.WebdavError as error:
+            if error.status in (401, 403):
+                self.message = f"Login rechazado ({error}): ¿contraseña de aplicación correcta?"
             else:
                 self.message = f"No se pudo entrar en la nube: {error}"
             return
         except OSError as error:
-            self.message = f"Sin conexión con pCloud: {error}"
+            self.message = f"Sin conexión con la nube: {error}"
             return
-        cloud.save_config({"user": email, "auth": client.auth, "api": client.api})
+        cloud.save_config({"tipo": "webdav", "user": email, "password": password, "url": url})
         self.message = f"Nube configurada: {email}"
 
     def switch_interface(self):
@@ -516,17 +629,18 @@ class Tui:
     def draw_cloud(self, screen, y, max_y, max_x):
         config = cloud.load_config()
         if config:
+            servicio = "WebDAV" if config.get("tipo") == "webdav" else "pCloud"
             lines = [
-                f"Cuenta     : {config['user']}   (n para volver a entrar)",
+                f"Cuenta     : {config['user']} ({servicio})   (n para volver a entrar)",
                 "Al parar una grabación se sube sola a la nube · m para subir ahora",
             ]
         else:
             lines = [
-                "Sin cuenta configurada (n para entrar con tu email y contraseña)",
+                "Sin cuenta configurada (n para elegir: Koofr, Yandex, pCloud, Nextcloud)",
                 "Al configurarla, cada grabación se sube sola al terminar (m = subir ahora)",
             ]
         if max_y - y - 1 >= 3:
-            self.panel(screen, y, "NUBE (pCloud · 10 GB gratis)", lines)
+            self.panel(screen, y, "NUBE (Koofr · Yandex · pCloud · Nextcloud)", lines)
 
     def show_help(self, screen):
         max_y, max_x = screen.getmaxyx()
@@ -539,7 +653,7 @@ class Tui:
             "+ / -        más o menos refresco de pantalla",
             "d / c / u    (en EXPORTAR) destino, cadencia y duración",
             "b            (en EXPORTAR) empezar o parar la grabación",
-            "n            (en EXPORTAR) entrar en la nube pCloud",
+            "n            (en EXPORTAR) entrar en la nube (Koofr, Yandex, pCloud, Nextcloud)",
             "m            (en EXPORTAR) subir los análisis a la nube ahora",
             "h            abrir o cerrar esta ayuda",
             "q            salir",

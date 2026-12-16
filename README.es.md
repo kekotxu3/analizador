@@ -110,7 +110,7 @@ analizador        # interfaz visual estilo wavemon (esto es todo lo que necesita
 | `+` / `-` | Más o menos velocidad de refresco |
 | `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración de la grabación |
 | `b` | En EXPORTAR: empezar o parar la grabación |
-| `n` | En EXPORTAR: iniciar sesión en la nube pCloud (gratis) |
+| `n` | En EXPORTAR: elegir tu nube (Koofr, Yandex, pCloud o Nextcloud) |
 | `m` | En EXPORTAR: subir los análisis a la nube ahora |
 | `q` | Salir |
 
@@ -152,25 +152,30 @@ sudo analizador --record 300 --every 5 --dest ambos
 sudo analizador --record 0 --every 10 --dest ia --prefix noche   # hasta Ctrl+C
 ```
 
-## Subir los análisis a la nube (pCloud, gratis)
+## Subir los análisis a la nube (gratis: Koofr, Yandex, pCloud o Nextcloud)
 
 Los análisis se guardan en el directorio desde el que lanzas el programa
 (`analizador_*.txt/json` y `analizador_serie_*`). Para tenerlos además en la
 nube sin hacer nada:
 
-1. Crea una cuenta gratuita en [pcloud.com](https://www.pcloud.com) (10 GB gratis).
+1. Crea una cuenta gratuita: [Koofr](https://app.koofr.net) (10 GB,
+   **recomendada**), [Yandex Disk](https://disk.yandex.com) (5 GB),
+   [pCloud](https://www.pcloud.com) (10 GB) o cualquier servidor Nextcloud.
+   Con Koofr/Yandex, genera una **contraseña de aplicación** en su web
+   (Koofr: Preferencias > Contraseñas) y úsala como contraseña.
 2. Configura el login desde la terminal (recomendado, con diagnóstico completo):
 
 ```bash
-sudo analizador --nube-test tu@email.com   # pide la contraseña y guarda la sesión
+sudo analizador --nube-test tu@email.com   # pregunta el servicio y la contraseña
 ```
 
-   Si falla, muestra cada intento de login realizado (endpoint, host, código
-   de error) para que se vea la causa exacta. También puedes hacerlo desde la
+   Si falla, muestra cada intento de login realizado (método, URL, código
+   HTTP) para que se vea la causa exacta. También puedes hacerlo desde la
    interfaz: `sudo analizador`, pestaña `4` (EXPORTAR), tecla `n`.
-3. Si el login es correcto, el programa guarda la sesión (solo el token, nunca
-   la contraseña, en `~/.config/analizador/nube.json` con permisos 600).
-4. A partir de ahí, **cada grabación se sube sola** a tu pCloud al terminar
+3. Si el login es correcto, las credenciales se guardan en
+   `~/.config/analizador/nube.json` con permisos 600 (en pCloud solo se guarda
+   el token de sesión, nunca la contraseña).
+4. A partir de ahí, **cada grabación se sube sola** a tu nube al terminar
    (también si sales con `q` a mitad). La tecla `m` sube cuando quieras los
    ficheros más recientes, y en la terminal:
 
@@ -179,17 +184,11 @@ sudo analizador --upload analizador_serie_20250101_130000.txt
 sudo analizador --record 600 --every 5 --upload   # graba y sube al terminar
 ```
 
-¿Por qué pCloud y no MEGA? La API oficial de pCloud permite iniciar sesión
-con usuario y contraseña y funciona con la librería estándar de Python (sin
-dependencias externas); la de MEGA exige criptografía propia y sus librerías
-Python están sin mantener.
-
-> Nota: pCloud retiró la autenticación por digest a finales de 2026 (incidente
-> de seguridad); analizador inicia sesión con la contraseña plana por HTTPS,
-> igual que los SDK oficiales. Si un login falla, ejecuta
-> `analizador --nube-test` para ver el motivo, y con
-> `ANALIZADOR_CLOUD_DEBUG=1` se escribe un log detallado en
-> `~/.config/analizador/nube_debug.log`.
+Koofr, Yandex y Nextcloud usan el protocolo estándar WebDAV (autenticación
+básica por HTTPS), estable y sin depender de APIs propietarias que cambian con
+el tiempo — pCloud retiró su autenticación por digest a finales de 2026 y eso
+rompió todos los clientes externos. Con `ANALIZADOR_CLOUD_DEBUG=1` se escribe
+un log detallado en `~/.config/analizador/nube_debug.log`.
 
 ## Problemas frecuentes
 
