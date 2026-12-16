@@ -8,3 +8,5 @@ venv/
 analizador_*.json
 analizador_*.txt
 /captura_*
+/analisis_*
+/analizador_*
