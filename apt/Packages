@@ -1,42 +1,42 @@
 Package: analizador
-Version: 0.5.2
+Version: 0.6.0
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 172
+Installed-Size: 168
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  Analizador de redes WiFi para terminal (Raspbian/Debian): escaneo en vivo,
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
- (Koofr, Yandex, pCloud o Nextcloud).
+ (Koofr, gratis, sin tarjeta).
 Filename: ./analizador.deb
-Size: 29014
-MD5Sum: 91b5ec6a3ab979d99fd2e4a20bb77229
-SHA1: 34f1ace79214e58e9776cc79d58934a264913e05
-SHA256: 5d4ef6ac9b483d6e501e0f058b89a7aac96be535b81ad1eea647a6015d193752
+Size: 28122
+MD5Sum: 4fefd9942c6e1a2feff520f31d6369ca
+SHA1: 964159f6ba00d6d6162a4f55bc2c18bac4202323
+SHA256: 8c1bbaa0ba849afc03f695a4b8c1eb4e40698d1d2615a06c4d7aa349c2085e4a
 
 Package: analizador
-Version: 0.5.2
+Version: 0.6.0
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 172
+Installed-Size: 168
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  Analizador de redes WiFi para terminal (Raspbian/Debian): escaneo en vivo,
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
- (Koofr, Yandex, pCloud o Nextcloud).
-Filename: ./analizador_0.5.2_all.deb
-Size: 29014
-MD5Sum: 91b5ec6a3ab979d99fd2e4a20bb77229
-SHA1: 34f1ace79214e58e9776cc79d58934a264913e05
-SHA256: 5d4ef6ac9b483d6e501e0f058b89a7aac96be535b81ad1eea647a6015d193752
+ (Koofr, gratis, sin tarjeta).
+Filename: ./analizador_0.6.0_all.deb
+Size: 28122
+MD5Sum: 4fefd9942c6e1a2feff520f31d6369ca
+SHA1: 964159f6ba00d6d6162a4f55bc2c18bac4202323
+SHA256: 8c1bbaa0ba849afc03f695a4b8c1eb4e40698d1d2615a06c4d7aa349c2085e4a
 
