@@ -11,6 +11,7 @@ import http.client
 import json
 import os
 import pwd
+import re
 import time
 import urllib.parse
 
@@ -154,6 +155,7 @@ class PCloud:
     def __init__(self, api=None, auth=None):
         self.api = api or os.environ.get("ANALIZADOR_PCLOUD_API") or DEFAULT_API
         self.auth = auth
+        self._folders = {}  # cache de rutas creadas: "analizador" -> id, "analizador/16-12-2026" -> id
         self.attempts = []  # historial de intentos de login (host, endpoint, resultado)
 
     def _call(self, endpoint, params=None, files=None, method="GET"):
@@ -261,6 +263,19 @@ class PCloud:
         self._call("userinfo")
         return True
 
+    def ensure_folder(self, ruta):
+        """Crea la ruta de carpetas ('analizador/16-12-2026') y devuelve su id."""
+        folderid = 0
+        clave = ""
+        for parte in [p for p in ruta.split("/") if p]:
+            clave = f"{clave}/{parte}" if clave else parte
+            if clave not in self._folders:
+                data = self._call("mkdir", {"folderid": folderid, "name": parte})
+                folderid = ((data.get("metadata") or {}).get("folderid")) or folderid
+                self._folders[clave] = folderid
+            folderid = self._folders[clave]
+        return folderid
+
     def upload(self, path, folderid=0):
         with open(path, "rb") as handle:
             content = handle.read()
@@ -283,6 +298,22 @@ def client_from_config(config=None):
     return PCloud(api=config.get("api"), auth=config["auth"])
 
 
+FECHA_SUBCARPETA = re.compile(r"(\d{2}-\d{2}-\d{4})_\d{2}-\d{2}-\d{2}")
+
+
+def fecha_subcarpeta(path):
+    """Subcarpeta diaria para un fichero: saca la fecha del nombre del analisis
+    (p. ej. 'analisis_(16-12-2026_18-45-30).jsonl') o, si no encaja, de su
+    fecha de modificacion; ultimo recurso, la fecha actual."""
+    match = FECHA_SUBCARPETA.search(os.path.basename(path))
+    if match:
+        return match.group(1)
+    try:
+        return time.strftime("%d-%m-%Y", time.localtime(os.path.getmtime(path)))
+    except OSError:
+        return time.strftime("%d-%m-%Y")
+
+
 def upload_files(paths, folderid=0):
     """Sube ficheros con la sesión guardada; devuelve (subidos, errores)."""
     config = load_config()
@@ -293,9 +324,10 @@ def upload_files(paths, folderid=0):
     for path in paths:
         try:
             if config.get("tipo") == "webdav":
-                uploaded.append(client.upload(path))
+                uploaded.append(client.upload(path, folder=f"analizador/{fecha_subcarpeta(path)}"))
                 continue
-            data = client.upload(path, folderid=folderid)
+            folder = client.ensure_folder(f"analizador/{fecha_subcarpeta(path)}")
+            data = client.upload(path, folderid=folder)
             names = [
                 item.get("name")
                 for item in (data.get("metadata") or [])

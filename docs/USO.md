@@ -87,7 +87,8 @@ Además, con una cuenta gratuita de nube se pueden subir solos:
   `~/.config/analizador/nube.json` con permisos 600.
 - **Automático**: al parar una grabación (con `b`, con `q` o al cumplirse la
   duración) los ficheros `.jsonl`, `.txt` y `_resumen.json` se suben a tu
-  nube.
+  nube. En la nube se crea una subcarpeta por día con la fecha (p. ej.
+  `analizador/16-12-2026`) y ahí se mete todo lo de ese día.
 - **Manual**: tecla `m` en EXPORTAR, o `analizador --upload fichero...`
   desde la terminal.
 - **Depuración**: con `ANALIZADOR_CLOUD_DEBUG=1` se escribe un log detallado

@@ -70,6 +70,15 @@ class _Handler(BaseHTTPRequestHandler):
                 self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
             else:
                 self._reply({"result": 2000, "error": "Log in failed."})
+        elif url.path == "/mkdir":
+            try:
+                padre = int(params.get("folderid", 0))
+            except ValueError:
+                padre = 0
+            nombre = params.get("name", "")
+            mock.folders.append((padre, nombre))
+            nuevo = len(mock.folders) + 100  # ids deterministas 101, 102...
+            self._reply({"result": 0, "metadata": {"folderid": nuevo, "name": nombre, "isfolder": True}})
         else:
             self._reply({"result": 1000, "error": "unknown method"})
 
@@ -79,6 +88,8 @@ class _Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(length)
         if url.path == "/uploadfile":
             names = re.findall(rb'filename="([^"]+)"', body)
+            folderid = re.search(rb'name="folderid"\r\n\r\n(\d+)', body)
+            self.server.mock.upload_folderids.append(int(folderid.group(1)) if folderid else None)
             self.server.mock.uploads.extend(names)
             self.server.mock.bodies.append(body)
             self._reply({"result": 0, "metadata": [{"name": name.decode()} for name in names]})
@@ -90,6 +101,8 @@ class MockPCloudServer:
     def __init__(self):
         self.uploads = []
         self.bodies = []
+        self.folders = []          # carpetas creadas con /mkdir: (padre, nombre)
+        self.upload_folderids = []  # folderid usado en cada /uploadfile
         self.login_params = None
         self.login_attempts = []
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)

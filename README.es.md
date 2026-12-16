@@ -179,8 +179,10 @@ sudo analizador --nube-test tu@email.com   # pregunta el servicio y la contrase�
    se encuentra igual ejecutando `analizador` con o sin `sudo` (se guarda en
    tu home y es de tu usuario, no de root).
 4. A partir de ahí, **cada grabación se sube sola** a tu nube al terminar
-   (también si sales con `q` a mitad). La tecla `m` sube cuando quieras los
-   ficheros más recientes, y en la terminal:
+   (también si sales con `q` a mitad). En la nube se crea una **subcarpeta
+   por día** con la fecha (p. ej. `analizador/16-12-2026`) y ahí se sube
+   todo lo de ese día, para que sea fácil de gestionar. La tecla `m` sube
+   cuando quieras los ficheros más recientes, y en la terminal:
 
 ```bash
 sudo analizador --upload "analisis_(16-12-2026_18-45-30).txt"

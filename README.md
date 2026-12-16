@@ -148,8 +148,11 @@ sudo analizador --nube-test your@email.com   # asks for the service and password
    `analizador` with or without `sudo` (it is stored in your home and owned
    by your user, not root).
 4. From then on, **every recording uploads itself** to your cloud when it
-   stops (also if you quit with `q` mid-recording). The `m` key uploads the
-   latest files on demand, and from the terminal:
+   stops (also if you quit with `q` mid-recording). A **daily subfolder**
+   named after the date (e.g. `analizador/16-12-2026`) is created in your
+   cloud and everything from that day goes inside it, so it is easy to
+   manage. The `m` key uploads the latest files on demand, and from the
+   terminal:
 
 ```bash
 sudo analizador --upload "analisis_(16-12-2026_18-45-30).txt"

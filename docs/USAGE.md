@@ -86,7 +86,9 @@ cloud account they can also be uploaded automatically:
   `~/.config/analizador/nube.json` with mode 600.
 - **Automatic**: when a recording stops (with `b`, with `q` or when the
   duration is reached) the `.jsonl`, `.txt` and `_resumen.json` files are
-  uploaded to your cloud.
+  uploaded to your cloud. A daily subfolder named after the date (e.g.
+  `analizador/16-12-2026`) is created there and everything from that day
+  goes inside it.
 - **Manual**: key `m` in EXPORT, or `analizador --upload file...` from the
   terminal.
 - **Debugging**: `ANALIZADOR_CLOUD_DEBUG=1` writes a detailed log to

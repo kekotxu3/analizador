@@ -98,16 +98,21 @@ class Webdav:
         self._request("PROPFIND", self.url + "/", headers={"Depth": "0"})
         return True
 
-    def ensure_dir(self, name):
-        """Crea la carpeta de destino dentro del servidor si no existe."""
-        target = f"{self.url}/{urllib.parse.quote(name)}"
-        try:
-            self._request("PROPFIND", target, headers={"Depth": "0"})
-            return
-        except WebdavError as error:
-            if error.status != 404:
-                raise
-        self._request("MKCOL", target)
+    def ensure_dir(self, folder):
+        """Crea la carpeta de destino (y las intermedias) si no existen.
+
+        folder puede ser 'analizador' o una ruta relativa 'analizador/16-12-2026'.
+        """
+        actual = self.url
+        for segmento in [s for s in folder.split("/") if s]:
+            actual = f"{actual}/{urllib.parse.quote(segmento)}"
+            try:
+                self._request("PROPFIND", actual, headers={"Depth": "0"})
+                continue
+            except WebdavError as error:
+                if error.status != 404:
+                    raise
+            self._request("MKCOL", actual)
 
     def upload(self, path, folder="analizador"):
         """Sube un fichero local a <carpeta>/ en la nube; devuelve el nombre."""
@@ -115,7 +120,8 @@ class Webdav:
         name = os.path.basename(path)
         with open(path, "rb") as handle:
             content = handle.read()
-        target = f"{self.url}/{urllib.parse.quote(folder)}/{urllib.parse.quote(name)}"
+        destino = "/".join(urllib.parse.quote(s) for s in [s for s in folder.split("/") if s])
+        target = f"{self.url}/{destino}/{urllib.parse.quote(name)}"
         self._request("PUT", target, body=content, headers={"Content-Type": "application/octet-stream"})
         return name
 
