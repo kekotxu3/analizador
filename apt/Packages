@@ -1,11 +1,11 @@
 Package: analizador
-Version: 0.5.1
+Version: 0.5.2
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 168
+Installed-Size: 172
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
@@ -14,19 +14,19 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
  (Koofr, Yandex, pCloud o Nextcloud).
 Filename: ./analizador.deb
-Size: 28446
-MD5Sum: 1422efae1b8878ec0f6b638a2e0de753
-SHA1: 346b9f27f223887ce0c61a65726d47dccaba3358
-SHA256: 9d40f2e8fd6ac412c0d1a9fc21eebc75195d84de553b97680ab53326f5fcbe86
+Size: 29014
+MD5Sum: 91b5ec6a3ab979d99fd2e4a20bb77229
+SHA1: 34f1ace79214e58e9776cc79d58934a264913e05
+SHA256: 5d4ef6ac9b483d6e501e0f058b89a7aac96be535b81ad1eea647a6015d193752
 
 Package: analizador
-Version: 0.5.1
+Version: 0.5.2
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 168
+Installed-Size: 172
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
@@ -34,9 +34,9 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a la nube
  (Koofr, Yandex, pCloud o Nextcloud).
-Filename: ./analizador_0.5.1_all.deb
-Size: 28446
-MD5Sum: 1422efae1b8878ec0f6b638a2e0de753
-SHA1: 346b9f27f223887ce0c61a65726d47dccaba3358
-SHA256: 9d40f2e8fd6ac412c0d1a9fc21eebc75195d84de553b97680ab53326f5fcbe86
+Filename: ./analizador_0.5.2_all.deb
+Size: 29014
+MD5Sum: 91b5ec6a3ab979d99fd2e4a20bb77229
+SHA1: 34f1ace79214e58e9776cc79d58934a264913e05
+SHA256: 5d4ef6ac9b483d6e501e0f058b89a7aac96be535b81ad1eea647a6015d193752
 
