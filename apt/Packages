@@ -1,11 +1,11 @@
 Package: analizador
-Version: 0.3.6
+Version: 0.3.7
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 140
+Installed-Size: 148
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
@@ -13,28 +13,28 @@ Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a pCloud.
 Filename: ./analizador.deb
-Size: 22402
-MD5Sum: 7d7ede4af475babcc145ab797ca4269f
-SHA1: c23ea9d7ecfd7d87a6453ee35d272300019f3065
-SHA256: dae9de571b98f12ada155a411f429eee57c56af936feb8afe0c25fb03892eeae
+Size: 23984
+MD5Sum: de276567347169e89b2fb2ab96f63777
+SHA1: 0c0b8cfc3aaf767a47d5419e6ce81c48b493d485
+SHA256: 70baaa085bbbf393b1816e42e7beb14f947468aae7c22c046f602df6c14a0485
 
 Package: analizador
-Version: 0.3.6
+Version: 0.3.7
 Section: net
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.9)
 Recommends: iw, wireless-tools
-Installed-Size: 140
+Installed-Size: 148
 Maintainer: kekotxu3 <kekotxu3@users.noreply.github.com>
 Homepage: https://github.com/kekotxu3/analizador
 Description: Analizador WiFi con TUI tipo wavemon y exportacion de datos
  Analizador de redes WiFi para terminal (Raspbian/Debian): escaneo en vivo,
  grafico de senal dBm, pestañas, grabación periódica y exportación en formato
  legible (TXT) y para IA (JSON/JSONL). Subida opcional a pCloud.
-Filename: ./analizador_0.3.6_all.deb
-Size: 22402
-MD5Sum: 7d7ede4af475babcc145ab797ca4269f
-SHA1: c23ea9d7ecfd7d87a6453ee35d272300019f3065
-SHA256: dae9de571b98f12ada155a411f429eee57c56af936feb8afe0c25fb03892eeae
+Filename: ./analizador_0.3.7_all.deb
+Size: 23984
+MD5Sum: de276567347169e89b2fb2ab96f63777
+SHA1: 0c0b8cfc3aaf767a47d5419e6ce81c48b493d485
+SHA256: 70baaa085bbbf393b1816e42e7beb14f947468aae7c22c046f602df6c14a0485
 
