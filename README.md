@@ -128,10 +128,17 @@ Analyses are saved in the directory where you launch the program
 cloud, hands-free:
 
 1. Create a free account at [pcloud.com](https://www.pcloud.com) (10 GB free).
-2. Run `sudo analizador`, go to tab `4` (EXPORT) and press `n`.
-3. Type your email and password and hit Enter: on success the session is saved
-   (only the token, never the password, in `~/.config/analizador/nube.json`
-   with mode 600).
+2. Configure the login from the terminal (recommended, with full diagnostics):
+
+```bash
+sudo analizador --nube-test your@email.com   # asks for the password, saves the session
+```
+
+   If it fails, it prints every login attempt made (endpoint, host, error code)
+   so the exact cause is visible. You can also do it from the UI: run
+   `sudo analizador`, go to tab `4` (EXPORT) and press `n`.
+3. On success the session is saved (only the token, never the password, in
+   `~/.config/analizador/nube.json` with mode 600).
 4. From then on, **every recording uploads itself** to your pCloud when it
    stops (also if you quit with `q` mid-recording). The `m` key uploads the
    latest files on demand, and from the terminal:
@@ -144,6 +151,12 @@ sudo analizador --record 600 --every 5 --upload   # record and upload when done
 Why pCloud and not MEGA? pCloud's official API supports username+password
 login and works with the Python standard library (zero dependencies); MEGA
 requires its own cryptography and its Python libraries are unmaintained.
+
+> Note: pCloud removed digest authentication in late 2026 (security incident);
+> analizador logs in with the plain password over HTTPS, exactly like the
+> official SDKs. Run `analizador --nube-test` if you need to debug a login
+> failure, and set `ANALIZADOR_CLOUD_DEBUG=1` to write a detailed log to
+> `~/.config/analizador/nube_debug.log`.
 
 ## Where the data comes from
 

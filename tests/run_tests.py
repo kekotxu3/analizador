@@ -480,43 +480,67 @@ class TestCloud(unittest.TestCase):
         self.assertEqual(self.server.login_params.get("username"), USER)
 
     def test_login_by_plain_password_over_https(self):
-        # Fallback: username + password por HTTPS (userinfo) cuando el digest
-        # es rechazado (pCloud acepta ambas vías).
-        original_digest = cloud.password_digest
-        cloud.password_digest = lambda *args: "digest-falso"
-        try:
-            client = cloud.PCloud()
-            client.login(USER, PASSWORD)
-        finally:
-            cloud.password_digest = original_digest
+        # Desde noviembre de 2026 pCloud retiró el digest: la contraseña plana
+        # por HTTPS es el primer intento (en /login).
+        client = cloud.PCloud()
+        client.login(USER, PASSWORD)
         self.assertEqual(self.server.login_params.get("username"), USER)
         self.assertEqual(self.server.login_params.get("password"), PASSWORD)
 
-    def test_login_first_attempt_uses_official_digest(self):
-        # Regresión: el primer intento debe ser el del SDK oficial de pCloud
-        # (userinfo con digest + passworddigest) y NO debe enviar la contraseña
-        # en claro.
+    def test_login_first_attempt_sends_plain_password(self):
+        # Regresión: el primer intento debe ser /login con la contraseña plana
+        # (el digest quedó retirado por pCloud y siempre devuelve error).
         client = cloud.PCloud()
         client.login(USER, PASSWORD)
         first = self.server.login_attempts[0]
         self.assertEqual(first.get("username"), USER)
-        self.assertEqual(first.get("digest"), "deadbeefdigest")
-        self.assertIn("passworddigest", first)
-        self.assertNotIn("password", first)
+        self.assertEqual(first.get("password"), PASSWORD)
+        self.assertNotIn("passworddigest", first)
+
+    def test_login_username_is_lowercased(self):
+        # Como el SDK oficial: el email se normaliza a minúsculas antes de
+        # autenticar (mayúsculas en el email no deben romper el login).
+        client = cloud.PCloud()
+        client.login("TEST@EXAMPLE.COM", PASSWORD)
+        self.assertEqual(self.server.login_params.get("username"), "test@example.com")
+
+    def test_login_error_mentions_hosts_and_records_attempts(self):
+        with self.assertRaises(cloud.PCloudError) as ctx:
+            cloud.PCloud().login(USER, "incorrecta")
+        self.assertIn(self.server.url, str(ctx.exception))
+        client = cloud.PCloud()
+        with self.assertRaises(cloud.PCloudError):
+            client.login(USER, "incorrecta")
+        endpoints = [a["endpoint"] for a in client.attempts]
+        self.assertIn("login", endpoints)
+        self.assertIn("userinfo", endpoints)
+        self.assertIn("login+digest", endpoints)
+
+    def test_debug_log_written_when_enabled(self):
+        os.environ["ANALIZADOR_CLOUD_DEBUG"] = "1"
+        try:
+            with self.assertRaises(cloud.PCloudError):
+                cloud.PCloud().login(USER, "incorrecta")
+        finally:
+            os.environ.pop("ANALIZADOR_CLOUD_DEBUG", None)
+        log = os.path.join(cloud.config_dir(), "nube_debug.log")
+        self.assertTrue(os.path.exists(log))
+        with open(log, encoding="utf-8") as handle:
+            self.assertIn("/login", handle.read())
 
     def test_login_by_official_digest_formula(self):
-        # Segundo intento: passworddigest = sha1(password + sha1(username_minusculas) + digest)
+        # Último recurso: passworddigest = sha1(password + sha1(username_minusculas) + digest)
         import hashlib as _hashlib
 
         client = cloud.PCloud()
         original_call = client._call
 
-        def userinfo_rejects(endpoint, params=None, files=None):
-            if endpoint == "userinfo" and params and params.get("username"):
+        def plain_rejects(endpoint, params=None, files=None, method="GET"):
+            if endpoint in ("login", "userinfo") and params and "password" in params:
                 raise cloud.PCloudError(2000, "Log in failed.")
-            return original_call(endpoint, params, files)
+            return original_call(endpoint, params, files, method=method)
 
-        client._call = userinfo_rejects
+        client._call = plain_rejects
         data = client.login(USER, PASSWORD)
         self.assertEqual(data["auth"], "TOKEN123")
         self.assertEqual(self.server.login_params.get("username"), USER)
@@ -548,7 +572,27 @@ class TestCloud(unittest.TestCase):
         client = cloud.PCloud()
         data = client.login(USER, PASSWORD_N)
         self.assertEqual(data["auth"], "TOKEN123")
-        self.assertEqual(self.server.login_attempts[-1].get("password"), PASSWORD_N)
+        self.assertEqual(self.server.login_params.get("password"), PASSWORD_N)
+
+    def test_cli_nube_test_saves_session_on_success(self):
+        import contextlib
+        import io
+
+        from analizador import cli
+
+        original = cli.getpass.getpass
+        cli.getpass.getpass = lambda *a: PASSWORD
+        try:
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                code = cli.main(["--nube-test", USER])
+        finally:
+            cli.getpass.getpass = original
+        self.assertEqual(code, 0)
+        self.assertIn("Login correcto", buffer.getvalue())
+        config = cloud.load_config()
+        self.assertEqual(config["user"], USER)
+        self.assertEqual(config["auth"], "TOKEN123")
 
     def test_config_roundtrip_and_permissions(self):
         cloud.save_config({"user": USER, "auth": "TOKEN123", "api": self.server.url})

@@ -74,10 +74,19 @@ OS Lite) y usa solo caracteres ASCII en la consola.
 Los ficheros se guardan en el directorio desde el que lanzas el programa.
 Además, con una cuenta gratuita de pCloud (10 GB) se pueden subir solos:
 
-- **Entrar**: pestaña `4` (EXPORTAR), tecla `n`; email + contraseña de
-  pcloud.com. La sesión (solo el token) se guarda en
+- **Entrar**: forma recomendada desde la terminal, con diagnóstico completo:
+  `analizador --nube-test email@pcloud.com` (pide la contraseña; si es correcta
+  guarda la sesión). Si falla muestra cada intento de login (endpoint, host,
+  código de error). También desde la interfaz: pestaña `4` (EXPORTAR), tecla
+  `n`. La sesión (solo el token) se guarda en
   `~/.config/analizador/nube.json` con permisos 600; la contraseña nunca se
   guarda en disco.
+- **Depuración**: con `ANALIZADOR_CLOUD_DEBUG=1` se escribe un log detallado
+  en `~/.config/analizador/nube_debug.log`. Ojo: pCloud retiró la
+  autenticación por digest a finales de 2026; analizador entra con la
+  contraseña plana por HTTPS (igual que los SDK oficiales). Si todos los
+  intentos devuelven código 2000, revisa tu cuenta en my.pcloud.com (el 2FA o
+  un email sin verificar bloquean los logins por API).
 - **Automático**: al parar una grabación (con `b`, con `q` o al cumplirse la
   duración) los ficheros `.jsonl`, `.txt` y `_resumen.json` se suben a tu
   pCloud.

@@ -1,6 +1,7 @@
 """Interfaz de línea de comandos del analizador."""
 
 import argparse
+import getpass
 import os
 import sys
 import time
@@ -26,6 +27,7 @@ def build_parser():
     parser.add_argument("--save", nargs="?", const="", metavar="PREFIJO", help="Guardar TXT y JSON (prefijo opcional de los ficheros)")
     parser.add_argument("--record", type=float, default=None, metavar="SEG", help="Grabar muestras durante SEG segundos (0 = hasta Ctrl+C) sin interfaz")
     parser.add_argument("--upload", nargs="*", metavar="FICHERO", help="Subir ficheros de análisis a la nube pCloud (sesión configurada desde la interfaz); con --record sube la grabación al terminar")
+    parser.add_argument("--nube-test", nargs="?", const="", metavar="EMAIL", help="Probar el login de pCloud con diagnóstico detallado; si acierta, deja la nube configurada. Pide la contraseña por teclado")
     parser.add_argument("--every", type=float, default=5.0, metavar="SEG", help="Cadencia de las muestras al grabar (por defecto 5 s)")
     parser.add_argument("--dest", choices=DESTINOS, default="ambos", help="Destino de la grabación: humano, ia o ambos")
     parser.add_argument("--prefix", default=None, metavar="PREFIJO", help="Prefijo de los ficheros de grabación")
@@ -94,7 +96,7 @@ def upload_files_cli(files):
 
     if not cloud.load_config():
         print("Nube sin configurar: abre la interfaz (analizador), pestaña EXPORTAR "
-              "y pulsa n para entrar con tu cuenta de pCloud.", file=sys.stderr)
+              "y pulsa n para entrar con tu cuenta de pCloud, o usa 'analizador --nube-test'.", file=sys.stderr)
         return 1
     uploaded, errors = cloud.upload_files(files)
     for name in uploaded:
@@ -102,6 +104,44 @@ def upload_files_cli(files):
     for error in errors:
         print(f"Fallo: {error}", file=sys.stderr)
     return 0 if uploaded and not errors else (0 if uploaded else 1)
+
+
+def cloud_login_test(email):
+    """Diagnóstico completo del login de pCloud; deja la sesión guardada si acierta."""
+    from . import cloud
+
+    if not email:
+        try:
+            email = input("Email de pCloud: ").strip()
+        except EOFError:
+            return 1
+    password = getpass.getpass("Contraseña de pCloud: ")
+    if not email or not password:
+        print("Faltan el email o la contraseña.", file=sys.stderr)
+        return 1
+    client = cloud.PCloud()
+    print("Probando el login en pCloud (prueba /login y /userinfo en los servidores "
+          "de EE.UU. y Europa)...")
+    try:
+        client.login(email, password)
+    except cloud.PCloudError as error:
+        print(f"\nFALLO ({error.code}): {error}", file=sys.stderr)
+        if client.attempts:
+            print("\nIntentos realizados:", file=sys.stderr)
+            for attempt in client.attempts:
+                print(f"  {attempt['host']} {attempt['method']} /{attempt['endpoint']} "
+                      f"-> {attempt['code']} {attempt['error']}", file=sys.stderr)
+        print("\nPistas:", file=sys.stderr)
+        print(" - Comprueba el email y la contraseña entrando en https://my.pcloud.com", file=sys.stderr)
+        print(" - Si tienes el doble factor (2FA) activado o el email sin verificar, "
+              "la API también rechaza el login", file=sys.stderr)
+        print(" - Repite con ANALIZADOR_CLOUD_DEBUG=1 para ver cada respuesta en "
+              f"{cloud.config_dir()}/nube_debug.log", file=sys.stderr)
+        return 1
+    path = cloud.save_config({"user": email.strip().lower(), "auth": client.auth, "api": client.api})
+    print(f"\nLogin correcto en {client.api}.")
+    print(f"Sesión guardada en {path}: las grabaciones ya se subirán solas.")
+    return 0
 
 
 def run_headless(args, snapshot):
@@ -142,6 +182,9 @@ def main(argv=None):
         if not args.upload:
             parser.error("--upload necesita al menos un fichero (o úsalo junto a --record)")
         return upload_files_cli(args.upload)
+
+    if args.nube_test is not None:
+        return cloud_login_test(args.nube_test)
 
     if args.record is not None:
         return run_recording(args)

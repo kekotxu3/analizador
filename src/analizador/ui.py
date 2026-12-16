@@ -305,7 +305,7 @@ class Tui:
             data = client.login(email, password)
         except cloud.PCloudError as error:
             if error.code == 2000:
-                self.message = f"pCloud rechazó el login ({client.api}): revisa email/contraseña"
+                self.message = "pCloud rechazó el login: ejecuta 'analizador --nube-test' para ver el motivo"
             elif error.code == 4000:
                 self.message = "Demasiados intentos: espera unos minutos y prueba otra vez"
             else:
@@ -694,7 +694,30 @@ def init_colors():
             pass
 
 
+def _ensure_utf8_locale():
+    """Fuerza un locale UTF-8 para que curses lea ñ/acentos correctamente.
+
+    En Raspbian Lite por SSH el locale puede quedar en C/POSIX; entonces
+    get_wch() parte la contraseñía en bytes (mojibake) y el login falla aunque
+    las credenciales sean correctas. C.UTF-8 siempre existe en glibc.
+    """
+    import locale
+
+    try:
+        current = locale.setlocale(locale.LC_CTYPE)
+    except locale.Error:
+        current = "C"
+    if "utf" not in current.lower():
+        os.environ["LC_ALL"] = "C.UTF-8"
+        try:
+            locale.setlocale(locale.LC_ALL, "C.UTF-8")
+        except locale.Error:
+            pass
+
+
 def run_tui(snapshot, interval=1.0):
+    _ensure_utf8_locale()
+
     def _run(screen):
         init_colors()
         return Tui(snapshot, interval).loop(screen)

@@ -73,9 +73,18 @@ Lite) and uses plain characters.
 Files are saved in the directory where you launch the program. With a free
 pCloud account (10 GB) they can also be uploaded automatically:
 
-- **Sign in**: tab `4` (EXPORT), key `n`; email + password from pcloud.com.
+- **Sign in**: recommended way from the terminal, with full diagnostics:
+  `analizador --nube-test email@pcloud.com` (asks for the password; on success
+  it saves the session). If it fails it prints every login attempt (endpoint,
+  host, error code). Also from the UI: tab `4` (EXPORT), key `n`.
   The session (token only) is stored in `~/.config/analizador/nube.json` with
   mode 600; the password is never written to disk.
+- **Debugging**: `ANALIZADOR_CLOUD_DEBUG=1` writes a detailed log to
+  `~/.config/analizador/nube_debug.log`. Note that pCloud removed digest
+  authentication in late 2026; analizador logs in with the plain password over
+  HTTPS (same as the official SDKs). If every attempt returns code 2000, check
+  your account at my.pcloud.com (two-factor auth or unverified email will
+  block API logins).
 - **Automatic**: when a recording stops (with `b`, with `q` or when the
   duration is reached) the `.jsonl`, `.txt` and `_resumen.json` files are
   uploaded to your pCloud.

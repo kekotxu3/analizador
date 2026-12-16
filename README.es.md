@@ -159,10 +159,17 @@ Los análisis se guardan en el directorio desde el que lanzas el programa
 nube sin hacer nada:
 
 1. Crea una cuenta gratuita en [pcloud.com](https://www.pcloud.com) (10 GB gratis).
-2. Abre `sudo analizador`, ve a la pestaña `4` (EXPORTAR) y pulsa `n`.
-3. Escribe tu email y contraseña y dale a Intro: si el login es correcto, el
-   programa guarda la sesión (solo el token, nunca la contraseña, en
-   `~/.config/analizador/nube.json` con permisos 600).
+2. Configura el login desde la terminal (recomendado, con diagnóstico completo):
+
+```bash
+sudo analizador --nube-test tu@email.com   # pide la contraseña y guarda la sesión
+```
+
+   Si falla, muestra cada intento de login realizado (endpoint, host, código
+   de error) para que se vea la causa exacta. También puedes hacerlo desde la
+   interfaz: `sudo analizador`, pestaña `4` (EXPORTAR), tecla `n`.
+3. Si el login es correcto, el programa guarda la sesión (solo el token, nunca
+   la contraseña, en `~/.config/analizador/nube.json` con permisos 600).
 4. A partir de ahí, **cada grabación se sube sola** a tu pCloud al terminar
    (también si sales con `q` a mitad). La tecla `m` sube cuando quieras los
    ficheros más recientes, y en la terminal:
@@ -176,6 +183,13 @@ sudo analizador --record 600 --every 5 --upload   # graba y sube al terminar
 con usuario y contraseña y funciona con la librería estándar de Python (sin
 dependencias externas); la de MEGA exige criptografía propia y sus librerías
 Python están sin mantener.
+
+> Nota: pCloud retiró la autenticación por digest a finales de 2026 (incidente
+> de seguridad); analizador inicia sesión con la contraseña plana por HTTPS,
+> igual que los SDK oficiales. Si un login falla, ejecuta
+> `analizador --nube-test` para ver el motivo, y con
+> `ANALIZADOR_CLOUD_DEBUG=1` se escribe un log detallado en
+> `~/.config/analizador/nube_debug.log`.
 
 ## Problemas frecuentes
 

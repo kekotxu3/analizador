@@ -215,6 +215,30 @@ class TestTuiIntegration(unittest.TestCase):
             self.assertIn("Nube configurada: " + USER, frames["entrar"])
             self.assertEqual(server.login_attempts[-1].get("password"), PASSWORD_N)
 
+    def test_cloud_login_non_ascii_password_posix_locale(self):
+        # Regresión del entorno real de Raspbian Lite: sin locale UTF-8, la TUI
+        # debe forzar C.UTF-8 para que la ñ llegue intacta.
+        with MockPCloudServer() as server:
+            env = {
+                "ANALIZADOR_PCLOUD_API": server.url,
+                "ANALIZADOR_CONFIG_DIR": os.path.join(WORKDIR, "cfg_posix"),
+                "LANG": "C",
+                "LC_ALL": "C",
+                "LC_CTYPE": "C",
+            }
+            keys = [
+                ("pantalla exportar", b"4", "EXPORTACI\u00d3N PERI\u00d3DICA"),
+                ("formulario nube", b"n", "NUBE \u00b7 PCLOUD"),
+                ("email", USER.encode(), None),
+                ("campo contrase\u00f1a", b"\r", None),
+                ("contrase\u00f1a con \u00f1", PASSWORD_N.encode(), None),
+                ("entrar", b"\r", "Nube configurada: " + USER),
+            ]
+            frames, _, exit_code = self.run_tui_scenario(-35.0, keys, extra_env=env)
+            self.assertEqual(exit_code, 0)
+            self.assertIn("Nube configurada: " + USER, frames["entrar"])
+            self.assertEqual(server.login_attempts[-1].get("password"), PASSWORD_N)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

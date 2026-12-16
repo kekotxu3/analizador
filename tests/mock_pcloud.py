@@ -66,7 +66,7 @@ class _Handler(BaseHTTPRequestHandler):
             if mock is not None and params.get("username"):
                 mock.login_params = params
                 mock.login_attempts.append(dict(params))
-            if _digest_ok(params):
+            if _digest_ok(params) or _plain_ok(params, PASSWORD) or _plain_ok(params, PASSWORD_N):
                 self._reply({"result": 0, "auth": TOKEN, "user": {"email": USER}})
             else:
                 self._reply({"result": 2000, "error": "Log in failed."})

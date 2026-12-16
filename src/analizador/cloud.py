@@ -10,6 +10,7 @@ import hashlib
 import http.client
 import json
 import os
+import time
 import urllib.parse
 
 DEFAULT_API = "https://api.pcloud.com"
@@ -55,15 +56,30 @@ def clear_config():
 
 
 class PCloudError(Exception):
-    def __init__(self, code, message):
+    def __init__(self, code, message, host=None, endpoint=None):
         super().__init__(message)
         self.code = code
+        self.host = host
+        self.endpoint = endpoint
 
 
 def password_digest(username, password, digest):
     """Fórmula oficial de pCloud: sha1(password + sha1(username_minúsculas) + digest)."""
     username_sha1 = hashlib.sha1(username.lower().encode("utf-8")).hexdigest()
     return hashlib.sha1((password + username_sha1 + digest).encode("utf-8")).hexdigest()
+
+
+def _debug_log(message):
+    """Con ANALIZADOR_CLOUD_DEBUG=1 deja rastro de cada petición en nube_debug.log."""
+    if not os.environ.get("ANALIZADOR_CLOUD_DEBUG"):
+        return
+    try:
+        path = os.path.join(config_dir(), "nube_debug.log")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+    except OSError:
+        pass
 
 
 def _multipart(params, files):
@@ -90,8 +106,9 @@ class PCloud:
     def __init__(self, api=None, auth=None):
         self.api = api or os.environ.get("ANALIZADOR_PCLOUD_API") or DEFAULT_API
         self.auth = auth
+        self.attempts = []  # historial de intentos de login (host, endpoint, resultado)
 
-    def _call(self, endpoint, params=None, files=None):
+    def _call(self, endpoint, params=None, files=None, method="GET"):
         params = dict(params or {})
         if self.auth:
             params.setdefault("auth", self.auth)
@@ -103,23 +120,31 @@ class PCloud:
             if files:
                 body, content_type = _multipart(params, files)
                 conn.request("POST", path, body=body, headers={"Content-Type": content_type})
+            elif method == "POST":
+                conn.request("POST", path, body=urllib.parse.urlencode(params).encode(),
+                             headers={"Content-Type": "application/x-www-form-urlencoded"})
             else:
                 conn.request("GET", path + "?" + urllib.parse.urlencode(params))
             response = conn.getresponse()
             data = json.loads(response.read().decode("utf-8"))
         finally:
             conn.close()
+        _debug_log(f"{self.api} {method} /{endpoint} -> {json.dumps(data)[:300]}")
         if data.get("result") not in (0, None):
-            raise PCloudError(data.get("result"), data.get("error") or f"error {data.get('result')}")
+            raise PCloudError(data.get("result"), data.get("error") or f"error {data.get('result')}",
+                              host=self.api, endpoint=endpoint)
         return data
 
     def login(self, user, password):
         """Inicia sesión con email y contraseña; guarda el token en self.auth.
 
-        Prueba primero la contraseña normal por HTTPS (método recomendado por
-        pCloud para SSL) y, si falla, la autenticación digest oficial. Si la
-        cuenta está en el centro de datos europeo reintenta con eapi.pcloud.com.
+        Desde noviembre de 2026 pCloud retiró la autenticación digest (siempre
+        devuelve error de login), así que el primer intento es la contraseña
+        normal por HTTPS, probada en /login y /userinfo y en ambos centros de
+        datos (api.pcloud.com EE.UU. y eapi.pcloud.com Europa). El digest se
+        conserva solo como último recurso.
         """
+        user = user.strip().lower()
         hosts = [self.api]
         if os.environ.get("ANALIZADOR_PCLOUD_API") is None and self.api == DEFAULT_API:
             hosts.append(EU_API)
@@ -132,25 +157,39 @@ class PCloud:
                 return data
             except PCloudError as error:
                 last_error = error
-        raise last_error
+        raise PCloudError(
+            last_error.code,
+            f"{last_error} — probado en {', '.join(hosts)}",
+            host=last_error.host,
+            endpoint=last_error.endpoint,
+        )
 
     def _login_attempt(self, user, password):
-        digest = self._call("getdigest")["digest"]
-        # Orden igual al SDK oficial de pCloud (tomgross/pcloud): userinfo con
-        # digest + passworddigest es su método de login por defecto; después se
-        # prueba la contraseña plana por HTTPS (userinfo) y el endpoint login.
+        # Orden validado contra la API real en diciembre de 2026: la contraseña
+        # plana por HTTPS es la vía que funciona; el digest fue retirado.
         variants = (
-            (
-                "userinfo",
-                {
-                    "username": user,
-                    "digest": digest,
-                    "passworddigest": password_digest(user, password, digest),
-                    "getauth": 1,
-                },
-            ),
-            ("userinfo", {"username": user, "password": password, "getauth": 1}),
-            (
+            ("login", {"username": user, "password": password, "getauth": 1}, "GET"),
+            ("userinfo", {"username": user, "password": password, "getauth": 1}, "GET"),
+            ("login", {"username": user, "password": password, "getauth": 1}, "POST"),
+        )
+        last_error = None
+        for endpoint, params, method in variants:
+            try:
+                return self._call(endpoint, params, method=method)
+            except PCloudError as error:
+                self.attempts.append({
+                    "host": self.api,
+                    "endpoint": endpoint,
+                    "method": method,
+                    "ok": False,
+                    "code": error.code,
+                    "error": str(error),
+                })
+                last_error = error
+        # Último recurso: digest (retirado por pCloud; por si lo restauran).
+        try:
+            digest = self._call("getdigest")["digest"]
+            return self._call(
                 "login",
                 {
                     "username": user,
@@ -158,15 +197,17 @@ class PCloud:
                     "passworddigest": password_digest(user, password, digest),
                     "getauth": 1,
                 },
-            ),
-        )
-        last_error = None
-        for endpoint, params in variants:
-            try:
-                return self._call(endpoint, params)
-            except PCloudError as error:
-                last_error = error
-        raise last_error
+            )
+        except PCloudError as error:
+            self.attempts.append({
+                "host": self.api,
+                "endpoint": "login+digest",
+                "method": "GET",
+                "ok": False,
+                "code": error.code,
+                "error": str(error),
+            })
+            raise
 
     def check(self):
         self._call("userinfo")
