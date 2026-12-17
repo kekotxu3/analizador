@@ -2,7 +2,6 @@
 
 import curses
 import glob
-import math
 import os
 import threading
 import time
@@ -14,7 +13,7 @@ from .export import default_paths, save_json, save_txt
 from .recorder import RecordingConfig, Recorder
 
 ASCII_LEVELS = " .:-=+*#%@"
-GRAPH_TOP_DBM = -30
+GRAPH_TOP_DBM = -10   # como la escala por defecto de wavemon (sig_max)
 GRAPH_BOTTOM_DBM = -100
 TABS = ("CONEXIÓN", "SEÑAL", "REDES", "EXPORTAR")
 
@@ -51,26 +50,6 @@ def histogram(history, width):
             level = max(0, min(levels - 1, int((value + 100) * levels / 60)))
             chars.append(ASCII_LEVELS[level])
     return "".join(chars)
-
-
-def auto_range(history, default_top=GRAPH_TOP_DBM, default_bottom=GRAPH_BOTTOM_DBM):
-    """Escala automática del eje Y según los datos reales, como wavemon.
-
-    Sin escala fija, una señal muy fuerte (>-30 dBm) saturaría todas las barras
-    y el gráfico sería un bloque macizo; con señales muy débiles pasaría al
-    revés. Devuelve límites redondeados a múltiplos de 5 dBm con margen.
-    """
-    known = [value for value in history if value is not None]
-    if not known:
-        return default_top, default_bottom
-    high, low = max(known), min(known)
-    pad = max(5, (high - low) // 4)
-    top = int(math.ceil((high + pad) / 5) * 5)
-    bottom = int(math.floor((low - pad) / 5) * 5)
-    if top - bottom < 10:
-        mid = (top + bottom) // 2
-        top, bottom = mid + 5, mid - 5
-    return top, bottom
 
 
 def graph_lines(history, width, height, top=GRAPH_TOP_DBM, bottom=GRAPH_BOTTOM_DBM):
@@ -118,24 +97,6 @@ def graph_lines(history, width, height, top=GRAPH_TOP_DBM, bottom=GRAPH_BOTTOM_D
     return ["".join(fila) for fila in lienzo]
 
 
-ESPANA_MIN = 10   # dBm: zoom maximo
-ESPANA_MAX = 120  # dBm: zoom minimo
-
-
-def rango_escala(history, span):
-    """Rango (top, bottom) del gráfico con una escala manual de `span` dBm.
-
-    Centrada en los datos visibles y redondeada a múltiplos de 5, como la
-    automática; es solo visual (no afecta a lo grabado). span se recorta al
-    rango permitido.
-    """
-    span = max(ESPANA_MIN, min(ESPANA_MAX, int(span)))
-    known = [value for value in history if value is not None]
-    centro = (max(known) + min(known)) / 2 if known else GRAPH_BOTTOM_DBM + 35
-    top = int(round((centro + span / 2) / 5) * 5)
-    return top, top - span
-
-
 def fmt(value, suffix=""):
     return "-" if value is None else f"{value}{suffix}"
 
@@ -148,7 +109,6 @@ class Tui:
         self.tab = 0
         self.history = [snapshot.link.signal_dbm]
         self.message = ""
-        self.escala = None  # None = automática; entero = span manual en dBm
         self.scroll = 0
         self.live = snapshot.meta.get("mode") != "demo"
         self.recorder = Recorder(RecordingConfig())
@@ -513,7 +473,7 @@ class Tui:
     def footer(self):
         base = f"1-4/Tab pantalla · r refrescar · s guardar · h ayuda · q salir"
         if self.tab == 1:
-            base = "flechas escala · a automática · 1-4/Tab pantalla · h ayuda · q salir"
+            base = "1-4/Tab pantalla · h ayuda · q salir"
         elif self.tab == 2:
             base = "cursores scroll redes · 1-4/Tab pantalla · h ayuda · q salir"
         elif self.tab == 3:
@@ -524,26 +484,19 @@ class Tui:
             return f"{self.message}  |  {base}"
         return base
 
-    def _span_auto(self):
-        top, bottom = auto_range(self.history)
-        return top - bottom
-
     def draw_graph(self, screen, y, max_y, max_x):
         link = self.snapshot.link
         current = link.signal_dbm
         known = [value for value in self.history if value is not None]
-        escala_txt = "automática" if self.escala is None else f"{self.escala} dBm (flechas la cambian)"
-        stats = f"escala {escala_txt}"
+        stats = ""
         if known:
             stats = (f"ahora {fmt(current, ' dBm')} · media {sum(known)/len(known):.1f} dBm · "
-                     f"mín {min(known)} · máx {max(known)} · muestras {len(known)} · escala {escala_txt}")
+                     f"mín {min(known)} · máx {max(known)} · muestras {len(known)}")
         height = max(6, min(14, max_y - y - 6))
         width = max(20, max_x - 6)
-        if self.escala is None:
-            top, bottom = auto_range(self.history)
-        else:
-            top, bottom = rango_escala(self.history, self.escala)
-        lines = graph_lines(self.history, width, height, top=top, bottom=bottom)
+        # escala fija como la de wavemon por defecto: -10 dBm arriba, -100 abajo
+        lines = graph_lines(self.history, width, height,
+                            top=GRAPH_TOP_DBM, bottom=GRAPH_BOTTOM_DBM)
         color = signal_color(current)
         # rejilla y etiquetas en azul suave (pair 4), curva del color de señal
         line_colors = [
@@ -632,8 +585,6 @@ class Tui:
             "i            cambiar de interfaz inalámbrica",
             "cursores     desplazarse por la lista de redes",
             "+ / -        más o menos refresco de pantalla",
-            "flechas      (en SEÑAL) zoom de la escala del gráfico",
-            "a            (en SEÑAL) volver a la escala automática",
             "d / c / u    (en EXPORTAR) destino, cadencia y duración",
             "b            (en EXPORTAR) empezar o parar la grabación",
             "n            (en EXPORTAR) entrar en Koofr para subir los análisis",
@@ -682,26 +633,11 @@ class Tui:
                         action = "help"
                         break
                     if key in (curses.KEY_UP, ord("k")):
-                        if self.tab == 1:  # en SEÑAL, las flechas cambian la escala
-                            actual = self.escala if self.escala is not None else self._span_auto()
-                            self.escala = max(ESPANA_MIN, actual - 10)
-                            self.message = f"Escala del gráfico: {self.escala} dBm (a para volver a automática)"
-                        else:
-                            self.scroll = max(0, self.scroll - 1)
+                        self.scroll = max(0, self.scroll - 1)
                         action = "redraw"
                         break
                     if key in (curses.KEY_DOWN, ord("j")):
-                        if self.tab == 1:
-                            actual = self.escala if self.escala is not None else self._span_auto()
-                            self.escala = min(ESPANA_MAX, actual + 10)
-                            self.message = f"Escala del gráfico: {self.escala} dBm (a para volver a automática)"
-                        else:
-                            self.scroll += 1
-                        action = "redraw"
-                        break
-                    if self.tab == 1 and key in (ord("a"), ord("A")):
-                        self.escala = None
-                        self.message = "Escala del gráfico: automática"
+                        self.scroll += 1
                         action = "redraw"
                         break
                     if key in (curses.KEY_PPAGE,):

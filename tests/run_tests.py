@@ -21,7 +21,7 @@ from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, TOKEN, USER  # n
 from mock_webdav import MockWebdavServer, PASSWORD as WDAV_PASSWORD, USER as WDAV_USER  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
-from analizador.ui import Tui, auto_range, graph_lines, histogram, quality_from_signal, rango_escala, ESPANA_MAX, ESPANA_MIN  # noqa: E402
+from analizador.ui import GRAPH_BOTTOM_DBM, GRAPH_TOP_DBM, Tui, graph_lines, histogram, quality_from_signal  # noqa: E402
 from analizador.recorder import RecordingConfig, Recorder, build_summary, format_sample_txt, sample_from_snapshot  # noqa: E402
 
 IW_SCAN_OUTPUT = """\
@@ -261,9 +261,17 @@ class TestGraph(unittest.TestCase):
         self.assertIn("\u2500", joined)
         # rejilla de '-' cada 5 filas contando desde abajo
         self.assertIn("-", lines[-1])
-        # etiquetas dBm: arriba el maximo, abajo el minimo
-        self.assertIn("-30", lines[0])
-        self.assertIn("-100", lines[-1])
+        # etiquetas dBm de la escala fija de wavemon: -10 arriba, -100 abajo
+        self.assertIn(f"{GRAPH_TOP_DBM}", lines[0])
+        self.assertIn(f"{GRAPH_BOTTOM_DBM}", lines[-1])
+
+    def test_scale_is_fixed_like_wavemon(self):
+        # La escala no se adapta a los datos: siempre -10 .. -100 (por defecto
+        # de wavemon), para que la curva sea comparable entre sesiones.
+        for historia in ([-27.0] * 10, [-85.0] * 10, [-52.0] * 10):
+            lines = graph_lines(historia, width=20, height=11)
+            self.assertIn(f"{GRAPH_TOP_DBM}", lines[0])
+            self.assertIn(f"{GRAPH_BOTTOM_DBM}", lines[-1])
 
     def test_curve_rises_with_signal(self):
         def curve_row(dbm):
@@ -279,8 +287,8 @@ class TestGraph(unittest.TestCase):
         lines = graph_lines([-52.0] * 3, width=8, height=height)
         for row in range(height):
             if (height - 1 - row) % 5 == 0:
-                # '-' en toda la fila, salvo donde la pisa la etiqueta dBm
-                self.assertTrue(set(lines[row]) <= set("-0123456789"), lines[row])
+                # '-' en toda la fila, salvo donde la pisan la etiqueta dBm o la curva
+                self.assertTrue(set(lines[row]) <= set("-0123456789\u2500"), lines[row])
         # filas sin rejilla: solo espacios y posibles trazos de curva
         for row in range(height):
             if (height - 1 - row) % 5 != 0:
@@ -289,9 +297,10 @@ class TestGraph(unittest.TestCase):
     def test_labels_end_before_right_edge(self):
         width, height = 30, 11
         lines = graph_lines([-52.0] * 3, width=width, height=height)
+        span = GRAPH_TOP_DBM - GRAPH_BOTTOM_DBM
         for row in range(height):
             if (height - 1 - row) % 5 == 0 or row == 0:
-                etiqueta = f"{round(-100 + (height - 1 - row) * 70 / (height - 1))}"
+                etiqueta = f"{round(GRAPH_BOTTOM_DBM + (height - 1 - row) * span / (height - 1))}"
                 self.assertIn(etiqueta, lines[row])
                 self.assertLess(lines[row].index(etiqueta) + len(etiqueta), width - 4 + len(etiqueta) + 1)
 
@@ -303,77 +312,6 @@ class TestGraph(unittest.TestCase):
         lines = graph_lines([], width=4, height=6)
         self.assertEqual(len(lines), 6)
         self.assertTrue(all("\u2500" not in line for line in lines))
-
-
-class TestEscala(unittest.TestCase):
-    """Escala manual del gráfico con las flechas (solo visual)."""
-
-    def test_span_respected(self):
-        top, bottom = rango_escala([-52.0] * 10, 30)
-        self.assertEqual(top - bottom, 30)
-
-    def test_centered_on_data(self):
-        top, bottom = rango_escala([-80.0, -78.0], 40)
-        self.assertGreaterEqual(top, max([-80.0, -78.0]))
-        self.assertLessEqual(bottom, min([-80.0, -78.0]))
-
-    def test_rounded_to_multiples_of_five(self):
-        top, bottom = rango_escala([-47.0], 30)
-        self.assertEqual(top % 5, 0)
-        self.assertEqual(bottom % 5, 0)
-
-    def test_span_clamped(self):
-        self.assertEqual(
-            rango_escala([-50.0], 500)[0] - rango_escala([-50.0], 500)[1], ESPANA_MAX)
-        self.assertEqual(
-            rango_escala([-50.0], 1)[0] - rango_escala([-50.0], 1)[1], ESPANA_MIN)
-
-    def test_empty_history_does_not_crash(self):
-        top, bottom = rango_escala([], 30)
-        self.assertEqual(top - bottom, 30)
-
-
-class TestAutoRange(unittest.TestCase):
-    def test_defaults_without_data(self):
-        self.assertEqual(auto_range([]), (-30, -100))
-        self.assertEqual(auto_range([None, None]), (-30, -100))
-
-    def test_strong_signal_not_saturated(self):
-        # Señal muy fuerte: el máximo no debe ocupar todo el alto del gráfico
-        history = [-27.0 + (i % 3) for i in range(20)]
-        top, bottom = auto_range(history)
-        self.assertGreater(top, max(history))
-        self.assertGreater(top - bottom, 0)
-        lines = graph_lines(history, width=10, height=10, top=top, bottom=bottom)
-        column_heights = [
-            sum(1 for row in range(10) if lines[row][5 + col: 6 + col] == "#")
-            for col in range(10)
-        ]
-        self.assertLess(max(column_heights), 10)
-
-    def test_weak_signal_not_flat(self):
-        history = [-85.0 + (i % 5) for i in range(20)]
-        top, bottom = auto_range(history)
-        self.assertLess(bottom, min(history))
-        self.assertGreaterEqual(top, max(history))
-
-    def test_flat_signal_gets_minimum_span(self):
-        top, bottom = auto_range([-52.0] * 10)
-        self.assertGreaterEqual(top - bottom, 10)
-        self.assertGreater(top, -52.0)
-        self.assertLess(bottom, -52.0)
-
-    def test_wide_range_keeps_all_data_inside(self):
-        history = [-30.0, -50.0, -70.0, -90.0]
-        top, bottom = auto_range(history)
-        self.assertGreater(top, -30.0)
-        self.assertLess(bottom, -90.0)
-
-    def test_bounds_are_multiples_of_five(self):
-        for history in ([-27.3, -44.7], [-88.1], [-33.0, -34.0, -35.0]):
-            top, bottom = auto_range(history)
-            self.assertEqual(top % 5, 0)
-            self.assertEqual(bottom % 5, 0)
 
 
 class TestRecorder(unittest.TestCase):

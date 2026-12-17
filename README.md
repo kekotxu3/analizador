@@ -92,7 +92,7 @@ analizador        # full TUI — this is all you need
 | `r` | Refresh data |
 | `s` | Save human TXT + AI JSON report with timestamp |
 | `i` | Switch wireless interface |
-| arrows / `j` `k` | In SIGNAL: zoom the graph scale (`a` = automatic); in NETWORKS: scroll the list |
+| arrows / `j` `k` | In NETWORKS: scroll the network list |
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence, duration |
 | `b` | In EXPORT: start / stop recording |

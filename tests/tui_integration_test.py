@@ -132,24 +132,10 @@ class TestTuiIntegration(unittest.TestCase):
         graph_frame = frames["pantalla 2"]
         self.assertIn("\u2500", graph_frame)  # curva de trazos estilo wavemon
         self.assertIn("-", graph_frame)      # rejilla
-        self.assertIn("-30", graph_frame)
+        self.assertIn("-10", graph_frame)   # escala fija de wavemon: -10 arriba
+        self.assertIn("-100", graph_frame)  # y -100 abajo
         self.assertIn("muestras", graph_frame)
         self.assertIn("REDES (1-5 de 5)", frames["pantalla 3"])
-        self.assertEqual(exit_code, 0)
-
-    def test_graph_scale_arrows(self):
-        # En SEÑAL, flechas arriba/abajo cambian la escala (solo visual);
-        # la tecla a vuelve a la automática.
-        keys = [
-            ("pantalla señal", b"2", "SEÑAL dBm EN EL TIEMPO"),
-            ("zoom in", b"\x1b[A", "Escala del gráfico:"),
-            ("zoom out", b"\x1b[B", "Escala del gráfico:"),
-            ("automática", b"a", "Escala del gráfico: automática"),
-        ]
-        frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
-        self.assertIn("Escala del gráfico:", frames["zoom in"])
-        self.assertIn("escala", frames["zoom out"])
-        self.assertIn("automática", frames["automática"])
         self.assertEqual(exit_code, 0)
 
     def test_export_tab_and_recording(self):

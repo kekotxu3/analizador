@@ -19,7 +19,7 @@ rato. Cambia con las teclas `1`-`4` o con `Tab`:
 | # | Pestaña | Contenido |
 |---|---------|-----------|
 | 1 | CONEXIÓN | Estado del enlace: SSID, BSSID, señal, calidad, bitrate, IP y datos de `/proc/net/wireless` |
-| 2 | SEÑAL | Curva del nivel dBm en el tiempo (estilo wavemon) con media, mín, máx y escala ajustable con las flechas |
+| 2 | SEÑAL | Curva del nivel dBm en el tiempo (estilo wavemon) con media, mín y máx; escala fija de -10 a -100 dBm como la de wavemon |
 | 3 | REDES | Todas las redes del entorno con señal, canal, banda y seguridad (cursores para hacer scroll) |
 | 4 | EXPORTAR | Grabación periódica: qué exportar, cada cuánto, cuánto tiempo y estado |
 

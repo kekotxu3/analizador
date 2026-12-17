@@ -2,7 +2,7 @@
 <rect width="100%" height="100%" fill="#101014"/>
 <text x="8" y="16" font-family="monospace" font-size="11" fill="#8a8a92">analizador — pestaña 1: CONEXIÓN</text>
 <g font-family="monospace" font-size="12" fill="#d8d8de">
-<text x="8" y="34" fill="#d8d8de">lq ANALIZADOR v0.6.0 · pantalla 1/4 CONEXIÓN qqqqqqqk                           </text>
+<text x="8" y="34" fill="#d8d8de">lq ANALIZADOR v0.6.1 · pantalla 1/4 CONEXIÓN qqqqqqqk                           </text>
 <text x="8" y="48" fill="#d8d8de">x Interfaz: wlan0 (wlan0, wlan1)   Modo: demo       x                           </text>
 <text x="8" y="62" fill="#d8d8de">x Canal: 6   Frecuencia: 2437 MHz   Host: demo-host x                           </text>
 <text x="8" y="76" fill="#d8d8de">mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj                           </text>
@@ -15,7 +15,7 @@
 <text x="8" y="174" fill="#d8d8de">x /proc      : señal -52 dBm · ruido - · reintentos 12 x                        </text>
 <text x="8" y="188" fill="#d8d8de">mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj                        </text>
 <text x="8" y="202" fill="#d8d8de">lq NIVEL DE SEÑAL qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqk </text>
-<text x="8" y="216" fill="#d8d8de">x Ahora: -52.0 dBm   [##%%%###%###%%%**##*#%%##*%%%%###%%#%%%#*%*#*%*#%%#%#%] x </text>
+<text x="8" y="216" fill="#d8d8de">x Ahora: -52.0 dBm   [#%%##*%##%*%*##*#######****%####%#%#*###%**#%#%%#*#*#*] x </text>
 <text x="8" y="230" fill="#d8d8de">mqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqj </text>
 <text x="8" y="356" fill="#d8d8de">1-4/Tab pantalla · r refrescar · s guardar · h ayuda · q salir                  </text>
 </g></svg>
