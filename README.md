@@ -15,7 +15,7 @@
 [![Platform](https://img.shields.io/badge/platform-Raspberry%20Pi%20%7C%20Linux-lightgrey)](#installation)
 
 - **Everything from the interface**: run `sudo analizador` and work with keys — no commands to memorize.
-- **Tabs** (`1-4` / `Tab`): connection, live **dBm chart** (wavemon-style bars), nearby networks and periodic export. You only see what you need.
+- **Tabs** (`1-4` / `Tab`): connection, live **dBm chart** (wavemon-style), nearby networks and periodic export. You only see what you need.
 - **Fast refresh**: link and signal update every second; network scanning runs in the background so the UI never freezes.
 - **Save data comfortably**: press `s` and get two files — a human-readable `.txt` report and a `.json` snapshot with **every** important value, ready to paste into an AI.
 - **Periodic recording**: choose what to export (human / AI / both), how often and for how long; get JSONL time series plus a summary with averages.
@@ -92,7 +92,7 @@ analizador        # full TUI — this is all you need
 | `r` | Refresh data |
 | `s` | Save human TXT + AI JSON report with timestamp |
 | `i` | Switch wireless interface |
-| arrows / `j` `k` | Scroll the network list (NETWORKS tab) |
+| arrows / `j` `k` | In SIGNAL: zoom the graph scale (`a` = automatic); in NETWORKS: scroll the list |
 | `+` / `-` | Faster / slower screen refresh |
 | `d` / `c` / `u` | In EXPORT: destination, cadence, duration |
 | `b` | In EXPORT: start / stop recording |

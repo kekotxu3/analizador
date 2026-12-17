@@ -21,7 +21,7 @@ from mock_pcloud import MockPCloudServer, PASSWORD, PASSWORD_N, TOKEN, USER  # n
 from mock_webdav import MockWebdavServer, PASSWORD as WDAV_PASSWORD, USER as WDAV_USER  # noqa: E402
 from analizador.demo import demo_snapshot  # noqa: E402
 from analizador.models import freq_to_channel, band_from_freq  # noqa: E402
-from analizador.ui import Tui, auto_range, graph_lines, histogram, quality_from_signal  # noqa: E402
+from analizador.ui import Tui, auto_range, graph_lines, histogram, quality_from_signal, rango_escala, ESPANA_MAX, ESPANA_MIN  # noqa: E402
 from analizador.recorder import RecordingConfig, Recorder, build_summary, format_sample_txt, sample_from_snapshot  # noqa: E402
 
 IW_SCAN_OUTPUT = """\
@@ -303,6 +303,34 @@ class TestGraph(unittest.TestCase):
         lines = graph_lines([], width=4, height=6)
         self.assertEqual(len(lines), 6)
         self.assertTrue(all("\u2500" not in line for line in lines))
+
+
+class TestEscala(unittest.TestCase):
+    """Escala manual del gráfico con las flechas (solo visual)."""
+
+    def test_span_respected(self):
+        top, bottom = rango_escala([-52.0] * 10, 30)
+        self.assertEqual(top - bottom, 30)
+
+    def test_centered_on_data(self):
+        top, bottom = rango_escala([-80.0, -78.0], 40)
+        self.assertGreaterEqual(top, max([-80.0, -78.0]))
+        self.assertLessEqual(bottom, min([-80.0, -78.0]))
+
+    def test_rounded_to_multiples_of_five(self):
+        top, bottom = rango_escala([-47.0], 30)
+        self.assertEqual(top % 5, 0)
+        self.assertEqual(bottom % 5, 0)
+
+    def test_span_clamped(self):
+        self.assertEqual(
+            rango_escala([-50.0], 500)[0] - rango_escala([-50.0], 500)[1], ESPANA_MAX)
+        self.assertEqual(
+            rango_escala([-50.0], 1)[0] - rango_escala([-50.0], 1)[1], ESPANA_MIN)
+
+    def test_empty_history_does_not_crash(self):
+        top, bottom = rango_escala([], 30)
+        self.assertEqual(top - bottom, 30)
 
 
 class TestAutoRange(unittest.TestCase):

@@ -108,6 +108,7 @@ analizador        # interfaz visual estilo wavemon (esto es todo lo que necesita
 | `r` | Refrescar datos |
 | `s` | Guardar informe TXT (humano) + JSON (IA) con fecha y hora |
 | `i` | Cambiar de interfaz inalámbrica |
+| flechas ↑/↓ | En SEÑAL: zoom de la escala del gráfico (`a` = automática) |
 | cursores / `j` `k` | Desplazarse por la lista de redes (pestaña REDES) |
 | `+` / `-` | Más o menos velocidad de refresco |
 | `d` / `c` / `u` | En EXPORTAR: destino, cadencia y duración de la grabación |

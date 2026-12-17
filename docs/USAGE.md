@@ -19,7 +19,7 @@ time. Switch with `1`-`4` or `Tab`:
 | # | Tab | Content |
 |---|-----|---------|
 | 1 | CONNECTION | Link status: SSID, BSSID, signal, quality, bitrate, IP and `/proc/net/wireless` stats |
-| 2 | SIGNAL | Bar chart of the dBm level over time (wavemon-style) with mean, min and max, auto-scaled axis |
+| 2 | SIGNAL | Curve of the dBm level over time (wavemon-style) with mean, min, max and an arrow-key adjustable scale |
 | 3 | NETWORKS | Every nearby network with signal, channel, band and security (arrow keys to scroll) |
 | 4 | EXPORT | Periodic recording: what to export, how often, for how long, and status |
 

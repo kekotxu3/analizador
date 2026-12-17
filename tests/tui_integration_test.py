@@ -137,6 +137,21 @@ class TestTuiIntegration(unittest.TestCase):
         self.assertIn("REDES (1-5 de 5)", frames["pantalla 3"])
         self.assertEqual(exit_code, 0)
 
+    def test_graph_scale_arrows(self):
+        # En SEÑAL, flechas arriba/abajo cambian la escala (solo visual);
+        # la tecla a vuelve a la automática.
+        keys = [
+            ("pantalla señal", b"2", "SEÑAL dBm EN EL TIEMPO"),
+            ("zoom in", b"\x1b[A", "Escala del gráfico:"),
+            ("zoom out", b"\x1b[B", "Escala del gráfico:"),
+            ("automática", b"a", "Escala del gráfico: automática"),
+        ]
+        frames, _, exit_code = self.run_tui_scenario(-35.0, keys)
+        self.assertIn("Escala del gráfico:", frames["zoom in"])
+        self.assertIn("escala", frames["zoom out"])
+        self.assertIn("automática", frames["automática"])
+        self.assertEqual(exit_code, 0)
+
     def test_export_tab_and_recording(self):
         keys = [
             ("pantalla exportar", b"4", "EXPORTACIÓN PERIÓDICA"),
